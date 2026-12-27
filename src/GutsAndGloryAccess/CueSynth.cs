@@ -144,11 +144,20 @@ internal static class CueSynth
 /// A hidden, scene-surviving AudioSource playing a silent loop, so Unity calls OnAudioFilterRead on
 /// its audio thread; the cues are added there. It ignores the game's pause and listener volume (the
 /// mod has its own cue volume), and is 2D: the mod pans the cues itself.
+/// The silent clip is made at run time; it is flagged so the asset clean-up on a level load does not
+/// free it (that stopped every cue after a respawn or restart). A watchdog in Update restarts the
+/// source if it stops, loses its clip, or the audio thread stops calling in, and logs why.
+/// Mod.OnUpdate calls Ensure every frame, which makes a new mixer if this one was destroyed.
 /// </summary>
 internal sealed class CueMixer : MonoBehaviour
 {
     public static int SampleRate = 48000;
     private static CueMixer _instance;
+    private static volatile int _calls;
+    private AudioSource _src;
+    private int _lastCalls;
+    private float _lastProgress;
+    private float _nextCheck;
 
     public static void Create()
     {
@@ -158,7 +167,6 @@ internal sealed class CueMixer : MonoBehaviour
         go.hideFlags = HideFlags.HideAndDontSave;
         DontDestroyOnLoad(go);
         var src = go.AddComponent<AudioSource>();
-        src.clip = AudioClip.Create("silence", SampleRate, 1, SampleRate, false);
         src.loop = true;
         src.spatialBlend = 0f;
         src.ignoreListenerPause = true;
@@ -169,12 +177,56 @@ internal sealed class CueMixer : MonoBehaviour
         src.priority = 0;
         src.volume = 1f;
         _instance = go.AddComponent<CueMixer>();
-        src.Play();
+        _instance._src = src;
+        _instance.Restart("start");
         Log.Info("Cues", "mixer at " + SampleRate + " Hz");
+    }
+
+    /// <summary>Main thread, every frame: a destroyed mixer is made again.</summary>
+    public static void Ensure()
+    {
+        if (_instance == null && CueSynth.Available)
+        {
+            Log.Append("cues.log", "mixer was destroyed, making a new one");
+            Create();
+        }
+    }
+
+    private static AudioClip Silence()
+    {
+        var clip = AudioClip.Create("GutsAndGloryAccess.silence", SampleRate, 1, SampleRate, false);
+        clip.hideFlags = HideFlags.HideAndDontSave;
+        return clip;
+    }
+
+    private void Restart(string why)
+    {
+        if (_src == null) _src = gameObject.AddComponent<AudioSource>();
+        if (_src.clip == null) _src.clip = Silence();
+        _src.loop = true;
+        _src.Stop();
+        _src.Play();
+        _lastCalls = _calls;
+        _lastProgress = Time.unscaledTime;
+        if (why != "start") Log.Append("cues.log", "mixer restarted: " + why);
+    }
+
+    private void Update()
+    {
+        var now = Time.unscaledTime;
+        if (now < _nextCheck) return;
+        _nextCheck = now + 0.25f;
+        if (_src == null) { Restart("source gone"); return; }
+        if (_src.clip == null) { Restart("clip freed"); return; }
+        if (!_src.isPlaying) { Restart("source stopped"); return; }
+        var calls = _calls;
+        if (calls != _lastCalls) { _lastCalls = calls; _lastProgress = now; return; }
+        if (now - _lastProgress > 1f) Restart("audio thread stopped calling");
     }
 
     private void OnAudioFilterRead(float[] data, int channels)
     {
+        _calls++;
         try { CueSynth.MixAll(data, channels); }
         catch (Exception) { }
     }

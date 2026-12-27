@@ -35,6 +35,8 @@ public sealed class Mod : MelonMod
             try { CueSynth.Init(MelonLoader.Utils.MelonEnvironment.UserLibsDirectory); RaceCues.EnsureLoaded(); }
             catch (Exception ex) { Log.Once("CueSynth.Init", ex); }
         }
+        try { CueMixer.Ensure(); }
+        catch (Exception ex) { Log.Once("CueMixer.Ensure", ex); }
 
         try { Watched(); }
         catch (Exception ex) { Log.Once("FreezeWatch", ex); }
