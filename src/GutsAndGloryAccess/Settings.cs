@@ -25,7 +25,7 @@ internal static class Settings
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _rescue, _debug;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _rescue, _debug;
     private static MelonPreferences_Entry<int> _cueVolume;
     private static MelonPreferences_Entry<string> _backend;
 
@@ -45,6 +45,16 @@ internal static class Settings
     public static bool Beacon { get { return Get(_beacon); } }
     /// <summary>Bells when a checkpoint is passed and at the finish.</summary>
     public static bool CheckpointSounds { get { return Get(_cpSounds); } }
+    /// <summary>Cellos for the ground ending beside the vehicle.</summary>
+    public static bool Edges { get { return Get(_edges); } }
+    /// <summary>Flute for the ground ending ahead.</summary>
+    public static bool DropAhead { get { return Get(_drops); } }
+    /// <summary>Drum for something in the way.</summary>
+    public static bool Obstacles { get { return Get(_obstacles); } }
+    /// <summary>Clarinet for the vehicle's attitude in the air.</summary>
+    public static bool AirTone { get { return Get(_airTone); } }
+    /// <summary>Violin tremolo for moving or spinning things.</summary>
+    public static bool Hazards { get { return Get(_hazards); } }
     /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
     public static int CueVolume { get { return _cueVolume != null ? Mathf.Clamp(_cueVolume.Value, 0, 4) : 3; } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
@@ -64,6 +74,11 @@ internal static class Settings
         _signs = Add("Signs", true, Strings.OptSigns, Strings.OptSignsHelp);
         _beacon = Add("Beacon", true, Strings.OptBeacon, Strings.OptBeaconHelp);
         _cpSounds = Add("CheckpointSounds", true, Strings.OptCpSounds, Strings.OptCpSoundsHelp);
+        _edges = Add("Edges", true, Strings.OptEdges, Strings.OptEdgesHelp);
+        _drops = Add("DropAhead", true, Strings.OptDrops, Strings.OptDropsHelp);
+        _obstacles = Add("Obstacles", true, Strings.OptObstacles, Strings.OptObstaclesHelp);
+        _airTone = Add("AirTone", true, Strings.OptAir, Strings.OptAirHelp);
+        _hazards = Add("Hazards", true, Strings.OptHazards, Strings.OptHazardsHelp);
         _cueVolume = _cat.CreateEntry("CueVolume", 3, Strings.OptCueVolume);
         _options.Add(new Option { Label = Strings.OptCueVolume, Help = Strings.OptCueVolumeHelp, Number = _cueVolume, Max = 4 });
         _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);

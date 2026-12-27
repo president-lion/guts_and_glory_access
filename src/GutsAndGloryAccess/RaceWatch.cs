@@ -100,6 +100,7 @@ internal static class RaceWatch
             _introDone = false;
             _dismounted = RiderDismount.riderIsDismounted;
             _stunter = _vm.newVehicle.GetComponent<StuntDetect>();
+            Terrain.Attach(_vm.newVehicle);
             _stunt = "";
         }
 
@@ -220,7 +221,9 @@ internal static class RaceWatch
         var car = _vm.newVehicle.transform;
         var next = Next();
         var active = Hotkeys.InRace() && !RiderDismount.riderIsDismounted && !Checkpoint.finishLineReached;
-        RaceCues.Tick(active, car.position, car.forward, next != null ? PositionOf(next) : (Vector3?)null,
+        var vp = _vm.newVehicle.GetComponent<VehicleParent>();
+        var grounded = vp == null || vp.groundedWheels > 0;
+        RaceCues.Tick(active, car, grounded, next != null ? PositionOf(next) : (Vector3?)null,
             next != null && next.Save, next != null && next.Finish);
     }
 

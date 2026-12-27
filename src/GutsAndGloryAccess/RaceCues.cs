@@ -4,106 +4,285 @@ using UnityEngine;
 namespace GutsAndGloryAccess;
 
 /// <summary>
-/// Race sounds, played by CueSynth:
-/// - Beacon (pulse.calmsynth): a short pluck from the next checkpoint's direction, repeating faster
-///   as it gets closer (0.12 s at the checkpoint to 0.72 s at 150 m and beyond). Pan follows the
-///   bearing; behind is 5 semitones lower and quieter, beside 2 lower. A save checkpoint alternates
-///   the note with its fourth, the finish rolls a major triad. Volume 0.2 + 0.8 * (1 - d/150)^2.
-///   Silent while the rider is off, paused, or before the intro.
+/// Race sounds, played by CueSynth on CalmSynth's instrument models (patches built by
+/// tools/make_cues.sh). Each answers one question, on its own instrument and register:
+/// - Where next? Marimba (marimba.calmsynth) from the next checkpoint's direction, faster as it gets
+///   closer (0.12 s at it to 0.72 s from 150 m). E5 ahead, D5 beside, B4 behind (and quieter). A save
+///   point alternates E and A, the finish rolls E G# B.
+/// - Where does the ground end beside me? A held cello note on each side with an edge within 6 m:
+///   C3 on the left, G3 on the right, louder the closer. Both together are an open fifth: a narrow way.
+/// - Does the ground end ahead? A flute (flute.calmsynth) from the way you are going while the ground
+///   drops more than 3 m within 1.5 s of travel; louder as you reach it, bent lower for a deeper drop
+///   (an octave at 30 m).
+/// - Am I about to hit something? A low tom (drum.calmsynth) from the obstacle's side, repeating
+///   faster as the time to reach it falls from 2.5 s.
+/// - How am I flying? In the air (no wheel down, more than 1.5 m up, for 0.3 s) a clarinet holds D4,
+///   bent up when the nose is up and down when it is down (12 semitones at 90 degrees), panned to the
+///   side you are rolled. Level, it adds the fifth (A4): ready to land. Upside down, a clashing E flat.
+/// - Is something moving at me? A violin tremolo (violin.calmsynth) from the nearest moving or
+///   spinning thing within 35 m, louder nearer, bent up as it closes in faster.
 /// - Bells (bell.calmsynth): passing a checkpoint strums C E G, a save point C E G C E, the finish
 ///   the whole F chord.
+/// All but the bells stop while the rider is off, paused, or before the intro. Changes go to cues.log.
 /// </summary>
 internal static class RaceCues
 {
     private const float Range = 150f;
     private const int Ahead = 76; // E5
 
-    private static bool _loaded;
-    private static CueSynth.Cue _pulse, _bell;
-    private static float _nextBeat;
-    private static int _beat;
-    private static int _heldKey = -1;
-    private static float _releaseAt;
-    private static bool _finished;
+    /// <summary>A held note that starts after its condition holds 0.15 s and stops after it lapses 0.25 s.</summary>
+    private sealed class Held
+    {
+        public CueSynth.Cue Cue;
+        public string Name;
+        private int _key = -1;
+        private float _since, _lapsed;
+        private bool _want;
 
-    private struct Pending { public float At; public int Key; public float Velocity; public bool Off; }
+        public bool On { get { return _key >= 0; } }
+
+        public void Set(bool want, int key, float volume, float pan, float now, string detail = null)
+        {
+            if (Cue == null) return;
+            if (want != _want) { _want = want; _since = now; }
+            if (want)
+            {
+                Cue.Level(volume, pan);
+                if (_key < 0 && now - _since >= 0.15f)
+                {
+                    Cue.NoteOn(key, 0.8f);
+                    _key = key;
+                    Log.Append("cues.log", Name + " on" + (detail != null ? " " + detail : ""));
+                }
+                else if (_key >= 0 && key != _key)
+                {
+                    Cue.NoteOff(_key);
+                    Cue.NoteOn(key, 0.8f);
+                    _key = key;
+                }
+                _lapsed = now;
+            }
+            else if (_key >= 0 && now - _lapsed >= 0.25f) Stop();
+        }
+
+        public void Stop()
+        {
+            if (_key >= 0 && Cue != null)
+            {
+                Cue.NoteOff(_key);
+                Log.Append("cues.log", Name + " off");
+            }
+            _key = -1;
+            _want = false;
+        }
+    }
+
+    /// <summary>A repeating struck note.</summary>
+    private sealed class Beat
+    {
+        public CueSynth.Cue Cue;
+        public float Next;
+        public int Held = -1;
+        public float ReleaseAt;
+
+        public void Hit(int key, float velocity, float now, float gate)
+        {
+            if (Cue == null) return;
+            if (Held >= 0) Cue.NoteOff(Held);
+            Cue.NoteOn(key, velocity);
+            Held = key;
+            ReleaseAt = now + gate;
+        }
+
+        public void Tick(float now)
+        {
+            if (Held >= 0 && now >= ReleaseAt && Cue != null) { Cue.NoteOff(Held); Held = -1; }
+        }
+
+        public void Stop()
+        {
+            if (Held >= 0 && Cue != null) Cue.NoteOff(Held);
+            Held = -1;
+            Next = 0;
+        }
+    }
+
+    private static bool _loaded;
+    private static CueSynth.Cue _bell;
+    private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat();
+    private static readonly Held _edgeL = new Held { Name = "edge left" }, _edgeR = new Held { Name = "edge right" };
+    private static readonly Held _drop = new Held { Name = "drop ahead" };
+    private static readonly Held _air = new Held { Name = "air" }, _airFifth = new Held { Name = "air level" };
+    private static int _beat;
+    private static bool _finished;
+    private static float _airborneSince = -1f;
+    private static bool _obstacleLogged, _hazardLogged;
+
+    private struct Pending { public CueSynth.Cue Cue; public float At; public int Key; public float Velocity; public bool Off; }
     private static readonly List<Pending> _pending = new List<Pending>();
 
-    private static float Master
-    {
-        get { return Settings.CueVolume * 0.25f * 0.7f; }
-    }
+    private static float Master { get { return Settings.CueVolume * 0.25f * 0.7f; } }
 
     /// <summary>Opens the patches; the engine's first open takes about 190 ms, so this runs at start-up.</summary>
     public static void EnsureLoaded()
     {
         if (_loaded || !CueSynth.Available) return;
         _loaded = true;
-        _pulse = CueSynth.Load("pulse");
+        _beacon.Cue = CueSynth.Load("marimba");
         _bell = CueSynth.Load("bell");
+        _edgeL.Cue = CueSynth.Load("cello");
+        _edgeR.Cue = CueSynth.Load("cello");
+        _drop.Cue = CueSynth.Load("flute");
+        _drum.Cue = CueSynth.Load("drum");
+        _air.Cue = CueSynth.Load("clarinet");
+        _airFifth.Cue = _air.Cue;
+        _tremolo.Cue = CueSynth.Load("violin");
     }
 
-    public static void OnSceneLoaded() { StopBeacon(); _finished = false; }
+    public static void OnSceneLoaded() { StopAll(); _finished = false; }
 
     /// <summary>Per frame from RaceWatch while a vehicle is spawned. next: null when there is none.</summary>
-    public static void Tick(bool active, Vector3 carPos, Vector3 carForward, Vector3? next, bool save, bool finish)
+    public static void Tick(bool active, Transform car, bool grounded, Vector3? next, bool save, bool finish)
     {
         EnsureLoaded();
         var now = Time.unscaledTime;
         RunPending(now);
+        _beacon.Tick(now); _drum.Tick(now); _tremolo.Tick(now);
 
         if (Checkpoint.finishLineReached && !_finished)
         {
             _finished = true;
-            Strum(_bell, new[] { 65, 69, 72, 77, 81, 84 }, 0.07f, 1.8f);
+            Strum(new[] { 65, 69, 72, 77, 81, 84 }, 0.07f, 1.8f);
         }
 
-        if (_heldKey >= 0 && now >= _releaseAt) { _pulse?.NoteOff(_heldKey); _heldKey = -1; }
-        if (_pulse == null || !active || next == null || !Settings.Beacon || Master <= 0f) { StopBeacon(); return; }
+        if (!active || Master <= 0f) { StopAll(); return; }
+        Terrain.Tick();
 
-        var to = next.Value - carPos;
+        Beacon(now, car, next, save, finish);
+        Edges(now);
+        Drop(now);
+        Obstacle(now);
+        Air(now, car, grounded);
+        Hazard(now);
+    }
+
+    private static float Pan(float bearing) { return Mathf.Sin(bearing * Mathf.Deg2Rad); }
+
+    private static void Beacon(float now, Transform car, Vector3? next, bool save, bool finish)
+    {
+        if (_beacon.Cue == null || next == null || !Settings.Beacon) { _beacon.Stop(); return; }
+        var to = next.Value - car.position;
         var flat = new Vector3(to.x, 0f, to.z);
-        var fwd = new Vector3(carForward.x, 0f, carForward.z);
+        var fwd = new Vector3(car.forward.x, 0f, car.forward.z);
         var angle = fwd.sqrMagnitude < 0.0001f ? 0f : Vector3.Angle(fwd, flat);
         if (fwd.sqrMagnitude >= 0.0001f && Vector3.Cross(fwd, flat).y < 0) angle = -angle;
         var dist = flat.magnitude;
         var near = Mathf.Clamp01(1f - dist / Range);
         var behind = Mathf.Abs(angle) > 112.5f;
-        var vol = (0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master;
-        _pulse.Level(vol, Mathf.Sin(angle * Mathf.Deg2Rad));
+        _beacon.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, Pan(angle));
 
-        if (now < _nextBeat) return;
+        if (now < _beacon.Next) return;
         var interval = 0.12f + 0.6f * Mathf.Clamp01(dist / Range);
-        _nextBeat = now + interval;
-
+        _beacon.Next = now + interval;
         var key = Ahead - (behind ? 5 : Mathf.Abs(angle) > 67.5f ? 2 : 0);
         if (finish) key += new[] { 0, 4, 7 }[_beat % 3];
         else if (save && _beat % 2 == 1) key += 5;
         _beat++;
-        if (_heldKey >= 0) _pulse.NoteOff(_heldKey);
-        _pulse.NoteOn(key, 0.8f);
-        _heldKey = key;
-        _releaseAt = now + Mathf.Min(0.08f, interval * 0.5f);
+        _beacon.Hit(key, 0.8f, now, Mathf.Min(0.15f, interval * 0.6f));
+    }
+
+    private static void Edges(float now)
+    {
+        var on = Settings.Edges;
+        var l = Terrain.Left; var r = Terrain.Right;
+        _edgeL.Set(on && l.Found, 48, EdgeVolume(l.Distance), -0.85f, now, l.Found ? Mathf.RoundToInt(l.Distance) + " m" : null);
+        _edgeR.Set(on && r.Found, 55, EdgeVolume(r.Distance), 0.85f, now, r.Found ? Mathf.RoundToInt(r.Distance) + " m" : null);
+    }
+
+    private static float EdgeVolume(float d)
+    {
+        var near = Mathf.Clamp01(1f - (d - 1.5f) / 5f);
+        return (0.25f + 0.75f * near * near) * Master;
+    }
+
+    private static void Drop(float now)
+    {
+        var want = Settings.DropAhead && Terrain.DropFound && Terrain.Speed > 2f;
+        if (!want) { _drop.Set(false, 74, 0, 0, now); return; }
+        var t = Terrain.DropDistance / Mathf.Max(Terrain.Speed, 0.1f);
+        var near = 1f - Mathf.Clamp01((t - 0.3f) / 2.2f);
+        var semis = Mathf.Lerp(0f, 12f, Mathf.Clamp01(Terrain.DropDepth / 30f));
+        _drop.Set(true, 74, (0.3f + 0.7f * near) * Master, Pan(Terrain.DropBearing), now,
+            Mathf.RoundToInt(Terrain.DropDistance) + " m ahead, " + Mathf.RoundToInt(Terrain.DropDepth) + " m deep");
+        _drop.Cue?.Bend(-semis / 12f);
+    }
+
+    private static void Obstacle(float now)
+    {
+        if (_drum.Cue == null || !Settings.Obstacles || !Terrain.ObstacleFound) { _obstacleLogged = false; return; }
+        if (!_obstacleLogged)
+        {
+            _obstacleLogged = true;
+            Log.Append("cues.log", "obstacle " + Terrain.ObstacleName + " in " + Terrain.ObstacleTime.ToString("0.0") + " s");
+        }
+        var t = Terrain.ObstacleTime;
+        var near = 1f - Mathf.Clamp01((t - 0.2f) / 2.3f);
+        _drum.Cue.Level((0.35f + 0.65f * near) * Master, Pan(Terrain.ObstacleBearing));
+        if (now < _drum.Next) return;
+        _drum.Next = now + Mathf.Lerp(0.45f, 0.09f, near);
+        _drum.Hit(45, 0.6f + 0.4f * near, now, 0.05f);
+    }
+
+    private static void Air(float now, Transform car, bool grounded)
+    {
+        var up = !grounded && Terrain.HeightAboveGround > 1.5f;
+        if (!up) _airborneSince = -1f;
+        else if (_airborneSince < 0f) _airborneSince = now;
+        var want = Settings.AirTone && up && now - _airborneSince >= 0.15f;
+        var pitch = Mathf.Asin(Mathf.Clamp(car.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+        var roll = -Mathf.Asin(Mathf.Clamp(car.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+        var upside = car.up.y < 0f;
+        var level = !upside && Mathf.Abs(pitch) < 12f && Mathf.Abs(roll) < 12f;
+        var vol = 0.55f * Master;
+        var pan = Mathf.Clamp(roll / 60f, -1f, 1f);
+        _air.Set(want, 62, vol, pan, now);
+        _airFifth.Set(want && (level || upside), upside ? 63 : 69, vol, pan, now, upside ? "upside down" : "level");
+        if (want) _air.Cue?.Bend(Mathf.Clamp(pitch / 90f, -1f, 1f));
+    }
+
+    private static void Hazard(float now)
+    {
+        if (_tremolo.Cue == null || !Settings.Hazards || !Terrain.HazardFound) { _hazardLogged = false; return; }
+        if (!_hazardLogged)
+        {
+            _hazardLogged = true;
+            Log.Append("cues.log", "hazard " + Terrain.HazardName + " at " + Mathf.RoundToInt(Terrain.HazardDistance) + " m");
+        }
+        var near = Mathf.Clamp01(1f - Terrain.HazardDistance / 35f);
+        var behind = Mathf.Abs(Terrain.HazardBearing) > 112.5f;
+        _tremolo.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, Pan(Terrain.HazardBearing));
+        _tremolo.Cue.Bend(Mathf.Clamp01(Terrain.HazardClosing / 15f) * 5f / 12f);
+        if (now < _tremolo.Next) return;
+        _tremolo.Next = now + 0.075f;
+        _tremolo.Hit(84, 0.55f + 0.3f * near, now, 0.06f);
     }
 
     /// <summary>A checkpoint was passed (not the finish, which rings on its own).</summary>
     public static void Passed(bool save)
     {
         EnsureLoaded();
-        if (!Settings.CheckpointSounds || Master <= 0f) return;
-        Strum(_bell, save ? new[] { 72, 76, 79, 84, 88 } : new[] { 72, 76, 79 }, 0.05f, save ? 0.9f : 0.5f);
+        Strum(save ? new[] { 72, 76, 79, 84, 88 } : new[] { 72, 76, 79 }, 0.05f, save ? 0.9f : 0.5f);
     }
 
-    private static void Strum(CueSynth.Cue cue, int[] keys, float gap, float hold)
+    private static void Strum(int[] keys, float gap, float hold)
     {
-        if (cue == null || Master <= 0f) return;
-        if (cue == _bell && !Settings.CheckpointSounds) return;
-        cue.Level(Master * 1.8f, 0f); // the bell patch peaks at half the pulse's level
+        if (_bell == null || Master <= 0f || !Settings.CheckpointSounds) return;
+        _bell.Level(Master * 1.8f, 0f); // the bell patch peaks at half the others' level
         var now = Time.unscaledTime;
         for (var i = 0; i < keys.Length; i++)
         {
-            _pending.Add(new Pending { At = now + i * gap, Key = keys[i], Velocity = 0.75f });
-            _pending.Add(new Pending { At = now + i * gap + hold, Key = keys[i], Off = true });
+            _pending.Add(new Pending { Cue = _bell, At = now + i * gap, Key = keys[i], Velocity = 0.75f });
+            _pending.Add(new Pending { Cue = _bell, At = now + i * gap + hold, Key = keys[i], Off = true });
         }
     }
 
@@ -113,22 +292,25 @@ internal static class RaceCues
         {
             var p = _pending[i];
             if (p.At > now) continue;
-            if (_bell != null) { if (p.Off) _bell.NoteOff(p.Key); else _bell.NoteOn(p.Key, p.Velocity); }
+            if (p.Off) p.Cue.NoteOff(p.Key); else p.Cue.NoteOn(p.Key, p.Velocity);
             _pending.RemoveAt(i);
         }
     }
 
-    private static void StopBeacon()
+    private static void StopAll()
     {
-        if (_heldKey >= 0 && _pulse != null) _pulse.NoteOff(_heldKey);
-        _heldKey = -1;
-        _nextBeat = 0;
+        if (_air.On) _air.Cue?.Bend(0f);
+        if (_drop.On) _drop.Cue?.Bend(0f);
+        _beacon.Stop(); _drum.Stop(); _tremolo.Stop();
+        _edgeL.Stop(); _edgeR.Stop(); _drop.Stop(); _air.Stop(); _airFifth.Stop();
+        _airborneSince = -1f;
+        _obstacleLogged = _hazardLogged = false;
     }
 
-    /// <summary>Outside a race: let pending bells finish.</summary>
+    /// <summary>Outside a race: let pending bells finish, keep everything else quiet.</summary>
     public static void Idle()
     {
         RunPending(Time.unscaledTime);
-        if (_heldKey >= 0) StopBeacon();
+        StopAll();
     }
 }

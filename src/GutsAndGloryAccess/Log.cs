@@ -24,7 +24,7 @@ internal static class Log
         _ml = logger;
         Dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "GutsAndGloryAccess");
         Directory.CreateDirectory(Dir);
-        foreach (var name in new[] { "speech.log", "menu.log", "unhandled.log" })
+        foreach (var name in new[] { "speech.log", "menu.log", "unhandled.log", "cues.log" })
         {
             var p = Path.Combine(Dir, name);
             try { if (File.Exists(p)) File.Copy(p, p + ".old", true); File.WriteAllText(p, ""); } catch { }
