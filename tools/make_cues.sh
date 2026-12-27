@@ -80,11 +80,10 @@ $CS insert "low pass" --name beam between $c > /dev/null 2>&1
 $CS set beam cutoff 2600 > /dev/null; $CS set beam Q 3 > /dev/null
 amp_env 0.004 1 0.75 0.25
 
-# Explosives: a time bomb's tick-tock on A, a short metal tine struck hard (the mod alternates A6 and A5).
-mk tick marimba 14 2 0.08 0.6 "Time Bomb Tick"
-CALMSYNTH_PATCH=tick.calmsynth $CS setting instrument1 part tine > /dev/null
-CALMSYNTH_PATCH=tick.calmsynth $CS set instrument1 "treble decay" 0.06 > /dev/null
-CALMSYNTH_PATCH=tick.calmsynth $CS set instrument1 "bass decay" 0.12 > /dev/null
+# Explosives: a time bomb's beep on A, a square wave (odd harmonics) with a short, clean envelope.
+base bomb 2 0.12 0.7 3 "Time Bomb Beep"
+$CS table harmonics WT1 "if(h <= 31, if(h % 2 == 1, 1 / h, 0), 0)" > /dev/null
+amp_env 0.002 0.09 0.6 0.04
 
 [ "$1" = render ] || exit 0
 mkdir -p ../../research/patches
@@ -97,4 +96,4 @@ r drum "A2:0.25 A2:0.25 A2:0.25"
 r clarinet "D4+A4:2.5"
 r whoosh "A4:2"
 r laser "A3:0.4 A3:1.2"
-r tick "A6:0.25 A5:0.25 A6:0.25 A5:0.25"
+r bomb "A5:0.1 _:0.15 A5:0.1 _:0.15 A5:0.1"

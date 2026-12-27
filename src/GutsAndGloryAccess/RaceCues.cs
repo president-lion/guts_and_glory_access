@@ -23,8 +23,8 @@ namespace GutsAndGloryAccess;
 /// - What is dangerous near? Each kind on its own sound, from its direction, louder nearer:
 ///   turrets and lasers within 40 m hum like a laser (laser.calmsynth, A3), and each shot restarts
 ///   the note so it zaps down two octaves; bolts flying at you within 30 m are rushing wind
-///   (whoosh.calmsynth, filtered noise) whistling higher as they close in; explosives within 30 m tick
-///   like a time bomb on A (tick.calmsynth, A6 and A5 alternating, every 0.5 s far to 0.12 s close);
+///   (whoosh.calmsynth, filtered noise) whistling higher as they close in; explosives within 30 m beep
+///   like a time bomb on A5 (bomb.calmsynth, a square wave, every 0.5 s far to 0.12 s close);
 ///   anything else moving or spinning within 35 m is a high violin tremolo (violin.calmsynth).
 /// - Bells (bell.calmsynth): passing a checkpoint strums C E G, a save point C E G C E, the finish
 ///   the whole F chord.
@@ -125,7 +125,6 @@ internal static class RaceCues
     private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat(), _tick = new Beat();
     private static readonly Held _whoosh = new Held { Name = "bolt" }, _laser = new Held { Name = "turret" };
     private static int _shots;
-    private static bool _tickTock;
     private static string _hazardLog;
     private static readonly Held _edgeL = new Held { Name = "edge left" }, _edgeR = new Held { Name = "edge right" };
     private static readonly Held _drop = new Held { Name = "drop ahead" };
@@ -156,7 +155,7 @@ internal static class RaceCues
         _tremolo.Cue = CueSynth.Load("violin");
         _whoosh.Cue = CueSynth.Load("whoosh");
         _laser.Cue = CueSynth.Load("laser");
-        _tick.Cue = CueSynth.Load("tick");
+        _tick.Cue = CueSynth.Load("bomb");
     }
 
     public static void OnSceneLoaded() { StopAll(); _finished = false; }
@@ -299,7 +298,7 @@ internal static class RaceCues
             if (on && _laser.On) _laser.Restart();
         }
 
-        // Explosives: a time bomb ticking on A (A6, A5), faster nearer.
+        // Explosives: a time bomb beeping on A5, a square wave, faster nearer.
         var e = Terrain.Bomb;
         if (on && e.Found && _tick.Cue != null)
         {
@@ -308,8 +307,7 @@ internal static class RaceCues
             if (now >= _tick.Next)
             {
                 _tick.Next = now + Mathf.Lerp(0.5f, 0.12f, near);
-                _tickTock = !_tickTock;
-                _tick.Hit(_tickTock ? 93 : 81, 0.8f, now, 0.05f);
+                _tick.Hit(81, 0.8f, now, 0.08f);
             }
         }
     }

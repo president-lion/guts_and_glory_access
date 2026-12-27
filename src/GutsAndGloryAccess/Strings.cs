@@ -140,7 +140,7 @@ internal static class Strings
     public const string OptAir = "Air clarinet";
     public const string OptAirHelp = "In the air, a clarinet that bends up when the nose is up and down when it is down, and pans to the side you are rolled. A second, matching note means level and ready to land; a clashing one means upside down.";
     public const string OptHazards = "Hazard sounds";
-    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb ticking on A for explosives, and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
+    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
     public const string OptCueVolume = "Sound volume";
     public const string OptCueVolumeHelp = "How loud the mod's sounds are, from 0 (off) to 4. Left and Right change it.";
     public const string OptRescue = "Select on empty screens";
