@@ -45,6 +45,9 @@ public sealed class Mod : MelonMod
         try { FreezeWatch.At("Hotkeys"); Hotkeys.Tick(); }
         catch (Exception ex) { Log.Once("Hotkeys", ex); }
 
+        try { FreezeWatch.At("TrackNav"); TrackNav.Tick(); }
+        catch (Exception ex) { Log.Once("TrackNav", ex); }
+
         try { FreezeWatch.At("FocusRescue"); FocusRescue.Tick(); }
         catch (Exception ex) { Log.Once("FocusRescue", ex); }
 
@@ -82,6 +85,7 @@ public sealed class Mod : MelonMod
         Reset("MenuReader", MenuReader.OnSceneLoaded);
         Reset("ScreenWatch", ScreenWatch.OnSceneLoaded);
         Reset("Review", Review.OnSceneLoaded);
+        Reset("TrackNav", TrackNav.OnSceneLoaded);
     }
 
     private static void Reset(string module, Action reset)

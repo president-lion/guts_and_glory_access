@@ -29,6 +29,7 @@ internal static class Strings
 
     // Tracks
     public const string NotFinished = "not finished";
+    public const string Locked = "locked";
     public const string BestTime = "best {0}";
     public const string VehicleClasses = "classes {0}";
     public const string VehicleClass = "class {0}";

@@ -164,7 +164,7 @@ internal static class MenuReader
         if (TextClean.Blank(it.Label)) it.Label = Names.For(t.name);
 
         var selectable = sel.GetComponent<Selectable>();
-        if (selectable != null && !selectable.IsInteractable())
+        if (selectable != null && !selectable.IsInteractable() && it.Role != Strings.Locked)
             it.Role = TextClean.Blank(it.Role) ? Strings.Unavailable : it.Role + ", " + Strings.Unavailable;
 
         if (it.Position == 0 && Settings.Positions) PositionOf(t, out it.Position, out it.Count);
@@ -188,6 +188,7 @@ internal static class MenuReader
         if (classes.Count > 0) parts.Add(string.Format(Strings.VehicleClasses, string.Join(" ", classes.ToArray())));
         it.Value = string.Join(", ", parts.ToArray());
         it.Tip = TextClean.Clean(UiText.Of(c.trackDescriptionText));
+        if (c.lockIcon != null && c.lockIcon.activeSelf) it.Role = Strings.Locked;
         CellPosition(it, c.scrollerController, c.dataIndex);
     }
 
