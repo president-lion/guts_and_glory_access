@@ -25,7 +25,7 @@ internal static class Settings
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _rescue, _debug;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _healthNotes, _rescue, _debug;
     private static MelonPreferences_Entry<int> _cueVolume;
     private static MelonPreferences_Entry<string> _backend;
 
@@ -55,6 +55,8 @@ internal static class Settings
     public static bool AirTone { get { return Get(_airTone); } }
     /// <summary>Violin tremolo for moving or spinning things.</summary>
     public static bool Hazards { get { return Get(_hazards); } }
+    /// <summary>A note per hit, its pitch the health left.</summary>
+    public static bool HealthNotes { get { return Get(_healthNotes); } }
     /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
     public static int CueVolume { get { return _cueVolume != null ? Mathf.Clamp(_cueVolume.Value, 0, 4) : 3; } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
@@ -79,6 +81,7 @@ internal static class Settings
         _obstacles = Add("Obstacles", true, Strings.OptObstacles, Strings.OptObstaclesHelp);
         _airTone = Add("AirTone", true, Strings.OptAir, Strings.OptAirHelp);
         _hazards = Add("Hazards", true, Strings.OptHazards, Strings.OptHazardsHelp);
+        _healthNotes = Add("HealthNotes", true, Strings.OptHealth, Strings.OptHealthHelp);
         _cueVolume = _cat.CreateEntry("CueVolume", 3, Strings.OptCueVolume);
         _options.Add(new Option { Label = Strings.OptCueVolume, Help = Strings.OptCueVolumeHelp, Number = _cueVolume, Max = 4 });
         _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);

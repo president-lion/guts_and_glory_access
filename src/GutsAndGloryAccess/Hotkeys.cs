@@ -12,9 +12,10 @@ namespace GutsAndGloryAccess;
 ///   F3                   repeat the last line
 ///   Home                 in a race: where the next checkpoint is
 ///   T                    in a race: time, next checkpoint of the total, best time
-///   G                    in a race: speed, boost, gear, health
+///   G                    in a race: the nearest hazard and where it is
+///   H                    in a race: health
+///   B                    in a race: speed, boost, gear
 ///   Y                    in a race: on the ground or in the air, upside down, pitch and roll
-///   H                    in a race: the nearest hazard and where it is
 ///   PageUp / PageDown    in menus: read the screen's text line by line (Review)
 ///   Home                 in menus: the screen's first line
 ///   Ctrl+M               the mod's settings
@@ -38,9 +39,10 @@ internal static class Hotkeys
         {
             if (Input.GetKeyDown(KeyCode.Home)) RaceWatch.SayWhere();
             if (Input.GetKeyDown(KeyCode.T)) RaceWatch.SayTime();
-            if (Input.GetKeyDown(KeyCode.G)) RaceWatch.SaySpeed();
+            if (Input.GetKeyDown(KeyCode.B)) RaceWatch.SaySpeed();
+            if (Input.GetKeyDown(KeyCode.G)) RaceWatch.SayHazard();
             if (Input.GetKeyDown(KeyCode.Y)) RaceWatch.SayAttitude();
-            if (Input.GetKeyDown(KeyCode.H)) RaceWatch.SayHazard();
+            if (Input.GetKeyDown(KeyCode.H)) RaceWatch.SayHealth();
         }
 
         if (!InRace() && !TypingInGame())

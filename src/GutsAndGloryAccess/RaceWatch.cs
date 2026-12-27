@@ -19,7 +19,7 @@ namespace GutsAndGloryAccess;
 /// - Signs: world-space canvases with text (the tutorial panels), read once per track when the
 ///   vehicle comes within 20 m.
 /// Keys in a race: Home where is the next checkpoint, T time and progress, G speed and boost,
-/// Y the vehicle's attitude, H the nearest hazard.
+/// Y the vehicle's attitude, G the nearest hazard, H health, B speed and boost.
 /// </summary>
 internal static class RaceWatch
 {
@@ -260,12 +260,11 @@ internal static class RaceWatch
             if (_hitStart < 0f) _hitStart = now;
             _health = h;
         }
-        if (_hitStart >= 0f && now - _hitStart >= 0.25f)
+        if (_hitStart >= 0f && now - _hitStart >= 0.05f)
         {
             _hitStart = -1f;
             Log.Append("cues.log", "hit, health " + Mathf.RoundToInt(h));
-            if (Settings.RaceAnnouncements && !RiderDismount.riderIsDismounted)
-                Speech.Say(string.Format(Strings.Hit, Mathf.Max(0, Mathf.RoundToInt(h))));
+            RaceCues.Hit(h);
         }
     }
 
@@ -359,7 +358,7 @@ internal static class RaceWatch
         Speech.Say(TextClean.Join(parts));
     }
 
-    /// <summary>H: the nearest hazard, what kind and where.</summary>
+    /// <summary>G: the nearest hazard, what kind and where.</summary>
     public static void SayHazard()
     {
         if (!Ready()) return;
@@ -390,7 +389,14 @@ internal static class RaceWatch
         Speech.Say(TextClean.Join(parts));
     }
 
-    /// <summary>G: speed, boost, and the gear when the HUD shows one.</summary>
+    /// <summary>H: the rider's health.</summary>
+    public static void SayHealth()
+    {
+        if (!Ready()) return;
+        Speech.Say(string.Format(Strings.HealthIs, Mathf.Max(0, Mathf.RoundToInt(RiderDismount.riderHealth))));
+    }
+
+    /// <summary>B: speed, boost, and the gear when the HUD shows one.</summary>
     public static void SaySpeed()
     {
         if (!Ready()) return;
@@ -398,7 +404,6 @@ internal static class RaceWatch
         if (_vm.speedText != null) parts.Add(RaceFormat.Speed(_vm.speedText.text));
         if (_vm.boostMeter != null) parts.Add(RaceFormat.Percent(_vm.boostMeter.value));
         if (_vm.gearText != null && _vm.gearText.isActiveAndEnabled) parts.Add(TextClean.Clean(_vm.gearText.text));
-        parts.Add(string.Format(Strings.HealthIs, Mathf.Max(0, Mathf.RoundToInt(RiderDismount.riderHealth))));
         Speech.Say(TextClean.Join(parts));
     }
 

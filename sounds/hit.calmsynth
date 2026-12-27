@@ -1,0 +1,152 @@
+{
+  "calmsynth": 15,
+  "name": "Health Note",
+  "author": "president-lion",
+  "modules": [
+    {
+      "kind": "output",
+      "name": "master",
+      "voicing": "global",
+      "settings": {},
+      "rests": {}
+    },
+    {
+      "kind": "MIDI notes",
+      "name": "MIDI notes",
+      "voicing": "per_input_note",
+      "settings": {},
+      "rests": {}
+    },
+    {
+      "kind": "note",
+      "name": "note",
+      "voicing": "per_voice",
+      "settings": {
+        "bend range": 2.0,
+        "chord window": 50.0,
+        "fade time": 3.0,
+        "glide always": false,
+        "glide by": "time",
+        "glide halfway": 0.5,
+        "glide rate": 24.0,
+        "glide time": 0.1,
+        "mod wheel at start": 0.0,
+        "notes held": "all",
+        "old notes": "as the polyphony suits",
+        "order counts": "held keys",
+        "polyphony": "16 voices",
+        "random seed": "fixed",
+        "release hold": 0.0,
+        "reuse old voice if key is played again": false,
+        "seed": 0.0,
+        "smart glide": "off",
+        "spares": 8
+      },
+      "rests": {
+        "gate in": 0.0,
+        "pitch in": 0.0,
+        "pressure in": 0.0,
+        "velocity in": 0.0
+      }
+    },
+    {
+      "kind": "summed voices",
+      "name": "voice sum",
+      "voicing": "per_voice",
+      "settings": {},
+      "rests": {
+        "amplitude": 0.25,
+        "dB": 0.0
+      }
+    },
+    {
+      "kind": "classic FM",
+      "name": "FM1",
+      "voicing": "per_voice",
+      "settings": {
+        "laws": "free",
+        "operator 1 destination": "output",
+        "operator 1 feedback from": "itself",
+        "operator 1 fixed": false,
+        "operator 1 wave": "sine",
+        "operator 2 destination": "operator 1",
+        "operator 2 feedback from": "itself",
+        "operator 2 fixed": false,
+        "operator 2 wave": "sine",
+        "operators": 2,
+        "retrigger": "every note"
+      },
+      "rests": {
+        "operator 1 feedback": 0.0,
+        "operator 1 frequency": 440.0,
+        "operator 1 index": 1.0,
+        "operator 1 phase": 0.0,
+        "operator 1 ratio": 1.0,
+        "operator 2 feedback": 0.0,
+        "operator 2 frequency": 440.0,
+        "operator 2 index": 1.0,
+        "operator 2 phase": 0.0,
+        "operator 2 ratio": 1.0,
+        "pitch": 0.0,
+        "trigger": 0.0
+      }
+    },
+    {
+      "kind": "lush reverb (Surge XT)",
+      "name": "space",
+      "voicing": "global",
+      "settings": {},
+      "rests": {
+        "buildup": 1.0,
+        "damping": 14000.0,
+        "decay": 1.2000000476837158,
+        "diffusion": 1.0,
+        "low damping": 300.0,
+        "mix": 0.20000000298023224,
+        "modulation": 0.0024999999441206455,
+        "pre-delay": 0.0625,
+        "size": 1.0,
+        "width": 1.0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": [
+        "FM1",
+        "audio"
+      ],
+      "to": [
+        "voice sum",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "voice sum",
+        "audio"
+      ],
+      "to": [
+        "space",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "space",
+        "audio"
+      ],
+      "to": [
+        "master",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    }
+  ],
+  "tables": []
+}

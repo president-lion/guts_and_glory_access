@@ -85,6 +85,10 @@ base bomb 2 0.12 0.7 3 "Time Bomb Beep"
 $CS table harmonics WT1 "if(h <= 31, if(h % 2 == 1, 1 / h, 0), 0)" > /dev/null
 amp_env 0.002 0.09 0.6 0.04
 
+# Health: one note per hit, C5 at full health down to C4 at none (the mod picks the key). CalmSynth's
+# FM electric-piano kit, a bell-like tine tone unlike the other cues.
+mk hit "classic FM" 0 2 0.2 1.2 "Health Note"
+
 [ "$1" = render ] || exit 0
 mkdir -p ../../research/patches
 r() { CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../../research/patches/$1.wav --notes "$2" 2>&1 | grep -E "^level|loudness" | tr '\n' ' '; echo " <- $1"; }
@@ -97,3 +101,4 @@ r clarinet "D4+A4:2.5"
 r whoosh "A4:2"
 r laser "A3:0.4 A3:1.2"
 r bomb "A5:0.1 _:0.15 A5:0.1 _:0.15 A5:0.1"
+r hit "C5:0.4 A4:0.4 F4:0.4 C4:0.6"

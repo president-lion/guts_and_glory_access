@@ -125,6 +125,7 @@ internal static class RaceCues
     private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat(), _tick = new Beat();
     private static readonly Held _whoosh = new Held { Name = "bolt" }, _laser = new Held { Name = "turret" };
     private static int _shots;
+    private static CueSynth.Cue _hit;
     private static string _hazardLog;
     private static readonly Held _edgeL = new Held { Name = "edge left" }, _edgeR = new Held { Name = "edge right" };
     private static readonly Held _drop = new Held { Name = "drop ahead" };
@@ -156,6 +157,7 @@ internal static class RaceCues
         _whoosh.Cue = CueSynth.Load("whoosh");
         _laser.Cue = CueSynth.Load("laser");
         _tick.Cue = CueSynth.Load("bomb");
+        _hit = CueSynth.Load("hit");
     }
 
     public static void OnSceneLoaded() { StopAll(); _finished = false; }
@@ -318,6 +320,21 @@ internal static class RaceCues
         var near = Mathf.Clamp01(1f - t.Distance / range);
         var behind = Mathf.Abs(t.Bearing) > 112.5f;
         return (0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f);
+    }
+
+    /// <summary>
+    /// The rider was hit: one note on the FM piano (hit.calmsynth) at the health left, C5 at 100 down
+    /// to C4 at 0, a semitone about every 8 points.
+    /// </summary>
+    public static void Hit(float health)
+    {
+        EnsureLoaded();
+        if (_hit == null || !Settings.HealthNotes || Master <= 0f) return;
+        var key = 60 + Mathf.RoundToInt(12f * Mathf.Clamp01(health / 100f));
+        _hit.Level(Master, 0f);
+        var now = Time.unscaledTime;
+        _pending.Add(new Pending { Cue = _hit, At = now, Key = key, Velocity = 0.8f });
+        _pending.Add(new Pending { Cue = _hit, At = now + 0.5f, Key = key, Off = true });
     }
 
     /// <summary>A checkpoint was passed (not the finish, which rings on its own).</summary>

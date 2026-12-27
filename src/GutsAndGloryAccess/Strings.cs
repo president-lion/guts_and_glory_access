@@ -72,7 +72,6 @@ internal static class Strings
     public const string RespawnedAt = "respawned at checkpoint {0}";
     public const string Crashed = "Crashed.";
     public const string CrashedHealth = "Killed, out of health.";
-    public const string Hit = "hit, health {0}";
     public const string HealthIs = "health {0}";
     public const string Ejected = "Ejected.";
     public const string TimeIs = "time {0}";
@@ -144,6 +143,8 @@ internal static class Strings
     public const string OptAirHelp = "In the air, a clarinet that bends up when the nose is up and down when it is down, and pans to the side you are rolled. A second, matching note means level and ready to land; a clashing one means upside down.";
     public const string OptHazards = "Hazard sounds";
     public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
+    public const string OptHealth = "Health notes";
+    public const string OptHealthHelp = "A note each time the rider is hit, its pitch the health left: C5 at full health, falling to C4 near none. H says your health.";
     public const string OptCueVolume = "Sound volume";
     public const string OptCueVolumeHelp = "How loud the mod's sounds are, from 0 (off) to 4. Left and Right change it.";
     public const string OptRescue = "Select on empty screens";
