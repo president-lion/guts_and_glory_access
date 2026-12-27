@@ -58,6 +58,9 @@ public sealed class Mod : MelonMod
         try { FreezeWatch.At("RaceWatch"); RaceWatch.Tick(); }
         catch (Exception ex) { Log.Once("RaceWatch", ex); }
 
+        try { FreezeWatch.At("NavFix"); NavFix.Tick(); }
+        catch (Exception ex) { Log.Once("NavFix", ex); }
+
         try { FreezeWatch.At("TrackNav"); TrackNav.Tick(); }
         catch (Exception ex) { Log.Once("TrackNav", ex); }
 
