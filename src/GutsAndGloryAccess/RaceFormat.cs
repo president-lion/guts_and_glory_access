@@ -59,6 +59,23 @@ internal static class RaceFormat
         return t;
     }
 
+    /// <summary>
+    /// False for a stunt that is only short jumps or drifts ("Jump: 0 m"): parts "name: N m" under
+    /// 3 m are dropped, and what is left must have letters (a flip's name, or a longer part).
+    /// </summary>
+    public static bool StuntWorthSaying(string stunt)
+    {
+        if (TextClean.Blank(stunt)) return false;
+        var rest = System.Text.RegularExpressions.Regex.Replace(stunt, @"[A-Za-z][^:+]*:\s*([0-9][0-9,.]*)\s*m", m =>
+        {
+            double v;
+            var num = m.Groups[1].Value.Replace(",", "");
+            return double.TryParse(num, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v < 3 ? "" : m.Value;
+        });
+        foreach (var ch in rest) if (char.IsLetter(ch)) return true;
+        return false;
+    }
+
     public static string Percent(float fraction)
     {
         if (fraction < 0) fraction = 0;

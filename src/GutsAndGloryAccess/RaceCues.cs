@@ -12,11 +12,12 @@ namespace GutsAndGloryAccess;
 /// - Where does the ground end beside me? A held cello note on each side with an edge within 6 m:
 ///   C3 on the left, G3 on the right, louder the closer. Both together are an open fifth: a narrow way.
 /// - Does the ground end ahead? A flute (flute.calmsynth) from the way you are going while the ground
-///   drops more than 3 m within 1.5 s of travel; louder as you reach it, bent lower for a deeper drop
-///   (an octave at 30 m).
+///   drops more than 1.5 m below the highest point on the way within 1.5 s of travel; louder as you
+///   reach it, bent lower for a deeper drop (an octave at 30 m). D5 for a plain drop, G5 when the
+///   ground rises first: a ramp to jump from.
 /// - Am I about to hit something? A low tom (drum.calmsynth) from the obstacle's side, repeating
 ///   faster as the time to reach it falls from 2.5 s.
-/// - How am I flying? In the air (no wheel down, more than 1.5 m up, for 0.3 s) a clarinet holds D4,
+/// - How am I flying? In the air (no wheel down, more than 0.7 m up, for 0.15 s) a clarinet holds D4,
 ///   bent up when the nose is up and down when it is down (12 semitones at 90 degrees), panned to the
 ///   side you are rolled. Level, it adds the fifth (A4): ready to land. Upside down, a clashing E flat.
 /// - Is something moving at me? A violin tremolo (violin.calmsynth) from the nearest moving or
@@ -212,8 +213,8 @@ internal static class RaceCues
         var t = Terrain.DropDistance / Mathf.Max(Terrain.Speed, 0.1f);
         var near = 1f - Mathf.Clamp01((t - 0.3f) / 2.2f);
         var semis = Mathf.Lerp(0f, 12f, Mathf.Clamp01(Terrain.DropDepth / 30f));
-        _drop.Set(true, 74, (0.3f + 0.7f * near) * Master, Pan(Terrain.DropBearing), now,
-            Mathf.RoundToInt(Terrain.DropDistance) + " m ahead, " + Mathf.RoundToInt(Terrain.DropDepth) + " m deep");
+        _drop.Set(true, Terrain.DropIsRamp ? 79 : 74, (0.3f + 0.7f * near) * Master, Pan(Terrain.DropBearing), now,
+            (Terrain.DropIsRamp ? "ramp " : "") + Mathf.RoundToInt(Terrain.DropDistance) + " m ahead, " + Mathf.RoundToInt(Terrain.DropDepth) + " m deep");
         _drop.Cue?.Bend(-semis / 12f);
     }
 
@@ -235,7 +236,7 @@ internal static class RaceCues
 
     private static void Air(float now, Transform car, bool grounded)
     {
-        var up = !grounded && Terrain.HeightAboveGround > 1.5f;
+        var up = !grounded && Terrain.HeightAboveGround > 0.7f;
         if (!up) _airborneSince = -1f;
         else if (_airborneSince < 0f) _airborneSince = now;
         var want = Settings.AirTone && up && now - _airborneSince >= 0.15f;

@@ -24,6 +24,8 @@ internal static class Terrain
     public static Side Left, Right;
     public static bool DropFound;
     public static float DropDistance, DropDepth, DropBearing;
+    /// <summary>The ground rises at least 0.6 m before the drop: a ramp or a lip to jump from.</summary>
+    public static bool DropIsRamp;
     public static bool ObstacleFound;
     public static float ObstacleTime, ObstacleBearing;
     public static string ObstacleName = "";
@@ -166,22 +168,27 @@ internal static class Terrain
         var dir = new Vector3(vel.x, 0, vel.z).normalized;
         if (dir.sqrMagnitude < 0.5f) dir = fwd;
         var reach = Mathf.Clamp(Speed * 1.5f, 6f, 45f);
+        // Compared with the highest ground on the way, so the end of a ramp counts: in the park the
+        // jumps land only a metre or two below their lip.
         var last = ground;
-        for (var d = 3f; d <= reach; d += 3f)
+        var peak = ground;
+        for (var d = 2f; d <= reach; d += 2f)
         {
             var q = new Vector3(p.x, last + 4f, p.z) + dir * d;
             RaycastHit h;
             var found = Ray(q, Vector3.down, 4f + 60f, out h);
             var y = found ? h.point.y : last - 60f;
-            if (last - y > 3f)
+            if (peak - y > 1.5f)
             {
                 DropFound = true;
                 DropDistance = d;
-                DropDepth = last - y;
+                DropDepth = peak - y;
+                DropIsRamp = peak - ground > 0.6f;
                 DropBearing = Bearing(fwd, dir);
                 return;
             }
             last = y;
+            if (y > peak) peak = y;
         }
     }
 

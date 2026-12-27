@@ -53,4 +53,17 @@ public class RaceFormatTests
         Assert.Equal("in the air, nose up 30 degrees, rolled left 15 degrees", RaceFormat.Attitude(false, false, 30, -15));
         Assert.Equal("in the air, upside down, nose down 12 degrees", RaceFormat.Attitude(false, true, -12, 2));
     }
+
+    [Theory]
+    [InlineData("Jump: 0 m", false)]
+    [InlineData("Jump: 2 m", false)]
+    [InlineData("Jump: 6 m", true)]
+    [InlineData("Jump: 0 m + Front Flip", true)]
+    [InlineData("Drift: 1 mJump: 1 m", false)]
+    [InlineData("Drift: 25 m", true)]
+    [InlineData("", false)]
+    public void Stunts(string stunt, bool say)
+    {
+        Assert.Equal(say, RaceFormat.StuntWorthSaying(stunt));
+    }
 }

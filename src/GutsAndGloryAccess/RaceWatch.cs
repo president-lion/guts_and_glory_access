@@ -242,7 +242,7 @@ internal static class RaceWatch
         if (s.Length > 0 && _stunt.Length == 0) _stuntStartScore = _stunter.score;
         if (s.Length == 0 && _stunt.Length > 0)
         {
-            if (Settings.Stunts && _stunter.score > _stuntStartScore && !RiderDismount.riderIsDismounted)
+            if (Settings.Stunts && _stunter.score > _stuntStartScore && !RiderDismount.riderIsDismounted && RaceFormat.StuntWorthSaying(_stunt))
                 Speech.Say(TextClean.Clean(_stunt), false);
         }
         _stunt = s;
