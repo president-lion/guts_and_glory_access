@@ -20,6 +20,30 @@ internal static class Patches
         Patch(h, typeof(uMyGUI_PopupText), "SetText", new[] { typeof(string), typeof(string) }, nameof(PopupTextPost));
         Patch(h, typeof(uMyGUI_PopupButtons), "ShowButton", new[] { typeof(string), typeof(Action) }, nameof(ShowButtonPost));
         Patch(h, typeof(bl_SceneLoader), "SetupUI", null, nameof(LoaderSetupPost));
+        try
+        {
+            var hit = AccessTools.Method(typeof(ImpaleProjectile), "OnTriggerEnter");
+            h.Patch(hit, prefix: new HarmonyMethod(typeof(Patches).GetMethod(nameof(BoltPre), BindingFlags.Static | BindingFlags.NonPublic)),
+                postfix: new HarmonyMethod(typeof(Patches).GetMethod(nameof(BoltPost), BindingFlags.Static | BindingFlags.NonPublic)));
+            Log.Info("Patches", "ImpaleProjectile.OnTriggerEnter hooked");
+        }
+        catch (Exception ex) { Log.Once("Patches.ImpaleProjectile", ex); }
+    }
+
+    // Bolt damage setting. ImpaleProjectile.OnTriggerEnter takes riderHealth straight away (10-20,
+    // plus 100 for a head shot); RiderDismount checks riderHealth <= 0 later in its own Update, so
+    // giving part of the loss back here is in time.
+    private static void BoltPre(out float __state) { __state = RiderDismount.riderHealth; }
+
+    private static void BoltPost(float __state)
+    {
+        try
+        {
+            var lost = __state - RiderDismount.riderHealth;
+            if (lost > 0f && !RiderDismount.riderIsDismounted)
+                RiderDismount.riderHealth = __state - lost * Settings.BoltDamage;
+        }
+        catch (Exception ex) { Log.Once("Patches.BoltPost", ex); }
     }
 
     private static void Patch(HarmonyLib.Harmony h, Type type, string method, Type[] args, string postfix)

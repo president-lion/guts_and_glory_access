@@ -21,12 +21,13 @@ internal static class Settings
         public MelonPreferences_Entry<bool> Entry;
         public MelonPreferences_Entry<int> Number;
         public int Max;
+        public string Format;
     }
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _healthNotes, _rescue, _debug;
-    private static MelonPreferences_Entry<int> _cueVolume;
+    private static MelonPreferences_Entry<int> _cueVolume, _boltDamage;
     private static MelonPreferences_Entry<string> _backend;
 
     /// <summary>Track and track group descriptions, setting notes, and hints after an item.</summary>
@@ -58,6 +59,8 @@ internal static class Settings
     /// <summary>A note per hit, its pitch the health left.</summary>
     public static bool HealthNotes { get { return Get(_healthNotes); } }
     /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
+    /// <summary>The share of crossbow bolt damage the rider takes, 0 to 1 (setting 0..4 in quarters).</summary>
+    public static float BoltDamage { get { return _boltDamage != null ? Mathf.Clamp(_boltDamage.Value, 0, 4) / 4f : 1f; } }
     public static int CueVolume { get { return _cueVolume != null ? Mathf.Clamp(_cueVolume.Value, 0, 4) : 3; } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
     public static bool FocusRescue { get { return Get(_rescue); } }
@@ -84,6 +87,8 @@ internal static class Settings
         _healthNotes = Add("HealthNotes", true, Strings.OptHealth, Strings.OptHealthHelp);
         _cueVolume = _cat.CreateEntry("CueVolume", 3, Strings.OptCueVolume);
         _options.Add(new Option { Label = Strings.OptCueVolume, Help = Strings.OptCueVolumeHelp, Number = _cueVolume, Max = 4 });
+        _boltDamage = _cat.CreateEntry("BoltDamage", 4, Strings.OptBoltDamage);
+        _options.Add(new Option { Label = Strings.OptBoltDamage, Help = Strings.OptBoltDamageHelp, Number = _boltDamage, Max = 4, Format = Strings.PercentFormat });
         _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);
         _debug = Add("DebugLog", true, Strings.OptDebug, Strings.OptDebugHelp);
     }
@@ -186,6 +191,7 @@ internal static class Settings
 
     private static string Value(Option o)
     {
+        if (o.Number != null && o.Format != null) return string.Format(o.Format, Mathf.Clamp(o.Number.Value, 0, o.Max) * 25);
         if (o.Number != null) return Mathf.Clamp(o.Number.Value, 0, o.Max).ToString();
         return o.Entry.Value ? Strings.On : Strings.Off;
     }

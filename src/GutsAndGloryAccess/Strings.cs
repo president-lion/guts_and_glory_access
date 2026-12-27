@@ -145,6 +145,9 @@ internal static class Strings
     public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
     public const string OptHealth = "Health notes";
     public const string OptHealthHelp = "A note each time the rider is hit, its pitch the health left: C5 at full health, falling to C4 near none. H says your health.";
+    public const string OptBoltDamage = "Bolt damage";
+    public const string OptBoltDamageHelp = "How much of a crossbow bolt's damage the rider takes, 0 to 100 percent in quarters. The game's own is 100: up to 20 a hit, and a head shot kills. Left and Right change it.";
+    public const string PercentFormat = "{0} percent";
     public const string OptCueVolume = "Sound volume";
     public const string OptCueVolumeHelp = "How loud the mod's sounds are, from 0 (off) to 4. Left and Right change it.";
     public const string OptRescue = "Select on empty screens";
