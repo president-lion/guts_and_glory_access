@@ -120,6 +120,12 @@ internal static class Strings
     public const string OptStuntsHelp = "Say each stunt the game shows, such as a flip or a wheelie.";
     public const string OptSigns = "Signs";
     public const string OptSignsHelp = "Read the tutorial signs beside the track when you come near one.";
+    public const string OptBeacon = "Checkpoint beacon";
+    public const string OptBeaconHelp = "A pluck from the next checkpoint's direction, faster as you get closer, lower when it is behind you. A save point alternates two notes, the finish rolls three.";
+    public const string OptCpSounds = "Checkpoint bells";
+    public const string OptCpSoundsHelp = "A bell strum when you pass a checkpoint, a longer one at a save point, and a full chord at the finish.";
+    public const string OptCueVolume = "Sound volume";
+    public const string OptCueVolumeHelp = "How loud the mod's sounds are, from 0 (off) to 4. Left and Right change it.";
     public const string OptRescue = "Select on empty screens";
     public const string OptRescueHelp = "When a screen opens with nothing selected, select its first control so the arrow keys work.";
     public const string OptDebug = "Verbose logging";

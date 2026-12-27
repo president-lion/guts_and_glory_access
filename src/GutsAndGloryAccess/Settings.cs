@@ -19,11 +19,14 @@ internal static class Settings
         public string Label;
         public string Help;
         public MelonPreferences_Entry<bool> Entry;
+        public MelonPreferences_Entry<int> Number;
+        public int Max;
     }
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _rescue, _debug;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _rescue, _debug;
+    private static MelonPreferences_Entry<int> _cueVolume;
     private static MelonPreferences_Entry<string> _backend;
 
     /// <summary>Track and track group descriptions, setting notes, and hints after an item.</summary>
@@ -38,6 +41,12 @@ internal static class Settings
     public static bool Stunts { get { return Get(_stunts); } }
     /// <summary>Tutorial signs read when the vehicle comes near.</summary>
     public static bool Signs { get { return Get(_signs); } }
+    /// <summary>The pluck from the next checkpoint's direction.</summary>
+    public static bool Beacon { get { return Get(_beacon); } }
+    /// <summary>Bells when a checkpoint is passed and at the finish.</summary>
+    public static bool CheckpointSounds { get { return Get(_cpSounds); } }
+    /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
+    public static int CueVolume { get { return _cueVolume != null ? Mathf.Clamp(_cueVolume.Value, 0, 4) : 3; } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
     public static bool FocusRescue { get { return Get(_rescue); } }
     public static bool DebugLog { get { return _debug != null && _debug.Value; } }
@@ -53,6 +62,10 @@ internal static class Settings
         _checkpoints = Add("Checkpoints", true, Strings.OptCheckpoints, Strings.OptCheckpointsHelp);
         _stunts = Add("Stunts", true, Strings.OptStunts, Strings.OptStuntsHelp);
         _signs = Add("Signs", true, Strings.OptSigns, Strings.OptSignsHelp);
+        _beacon = Add("Beacon", true, Strings.OptBeacon, Strings.OptBeaconHelp);
+        _cpSounds = Add("CheckpointSounds", true, Strings.OptCpSounds, Strings.OptCpSoundsHelp);
+        _cueVolume = _cat.CreateEntry("CueVolume", 3, Strings.OptCueVolume);
+        _options.Add(new Option { Label = Strings.OptCueVolume, Help = Strings.OptCueVolumeHelp, Number = _cueVolume, Max = 4 });
         _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);
         _debug = Add("DebugLog", true, Strings.OptDebug, Strings.OptDebugHelp);
     }
@@ -126,8 +139,9 @@ internal static class Settings
         else if (Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
         else if (Input.GetKeyDown(KeyCode.Home)) { _index = 0; Speech.Say(Line()); }
         else if (Input.GetKeyDown(KeyCode.End)) { _index = _options.Count - 1; Speech.Say(Line()); }
-        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Return) ||
-                 Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)) Change();
+        else if (Input.GetKeyDown(KeyCode.LeftArrow)) Change(-1);
+        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.Return) ||
+                 Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)) Change(1);
         else if (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1)) Speech.Say(_options[_index].Help);
     }
 
@@ -137,17 +151,30 @@ internal static class Settings
         Speech.Say(Line());
     }
 
-    private static void Change()
+    private static void Change(int step)
     {
         var o = _options[_index];
-        o.Entry.Value = !o.Entry.Value;
+        if (o.Number != null)
+        {
+            var v = Mathf.Clamp(o.Number.Value, 0, o.Max) + step;
+            if (v > o.Max) v = 0;
+            if (v < 0) v = o.Max;
+            o.Number.Value = v;
+        }
+        else o.Entry.Value = !o.Entry.Value;
         Save();
-        Speech.Say(o.Entry.Value ? Strings.On : Strings.Off);
+        Speech.Say(Value(o));
+    }
+
+    private static string Value(Option o)
+    {
+        if (o.Number != null) return Mathf.Clamp(o.Number.Value, 0, o.Max).ToString();
+        return o.Entry.Value ? Strings.On : Strings.Off;
     }
 
     private static string Line()
     {
         var o = _options[_index];
-        return o.Label + ", " + (o.Entry.Value ? Strings.On : Strings.Off) + ", " + string.Format(Strings.Position, _index + 1, _options.Count);
+        return o.Label + ", " + Value(o) + ", " + string.Format(Strings.Position, _index + 1, _options.Count);
     }
 }

@@ -44,6 +44,14 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GamePath)\Mods" />
     <Copy SourceFiles="..\prism\build-x86\prism.dll" DestinationFolder="$(GamePath)\UserLibs"
           Condition="Exists('..\prism\build-x86\prism.dll')" SkipUnchangedFiles="true" />
+    <!-- CalmSynth's engine (cuesynth.dll, built in the Portal 2 mod: src/cuesynth there) and the cue patches. -->
+    <Copy SourceFiles="..\..\lib\cuesynth.dll" DestinationFolder="$(GamePath)\UserLibs"
+          Condition="Exists('..\..\lib\cuesynth.dll')" SkipUnchangedFiles="true" ContinueOnError="true" />
+    <ItemGroup>
+      <CuePatch Include="..\..\sounds\*.calmsynth" />
+    </ItemGroup>
+    <MakeDir Directories="$(GamePath)\UserData\GutsAndGloryAccess\sounds" />
+    <Copy SourceFiles="@(CuePatch)" DestinationFolder="$(GamePath)\UserData\GutsAndGloryAccess\sounds" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

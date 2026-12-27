@@ -1,0 +1,11 @@
+Third-party components
+
+Prism (speech output, prism.dll)
+  Built from its own repository; loaded from UserLibs.
+
+CalmSynth engine (the live sound cues, cuesynth.dll)
+  https://github.com/RoryMichie/CalmSynth, GPL-3.0-only.
+  cuesynth.dll is built from src/cuesynth in the Portal 2 Access repository
+  (github.com/president-lion/portal2_access), linked with CalmSynth's engine and patchfile crates.
+  Because it includes GPL code, cuesynth.dll as a whole is under GPL-3.0. The mod only loads it at
+  run time through its C interface. The sound patches in sounds/ come from Portal 2 Access.

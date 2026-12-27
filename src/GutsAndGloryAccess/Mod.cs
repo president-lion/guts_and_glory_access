@@ -24,8 +24,18 @@ public sealed class Mod : MelonMod
         Speech.Say(Strings.Loaded);
     }
 
+    private bool _cuesStarted;
+
     public override void OnUpdate()
     {
+        // The sound mixer is an AudioSource, made once Unity is running frames.
+        if (!_cuesStarted)
+        {
+            _cuesStarted = true;
+            try { CueSynth.Init(MelonLoader.Utils.MelonEnvironment.UserLibsDirectory); RaceCues.EnsureLoaded(); }
+            catch (Exception ex) { Log.Once("CueSynth.Init", ex); }
+        }
+
         try { Watched(); }
         catch (Exception ex) { Log.Once("FreezeWatch", ex); }
 
@@ -102,5 +112,6 @@ public sealed class Mod : MelonMod
     {
         FreezeWatch.Stop();
         Speech.Shutdown();
+        try { CueSynth.Shutdown(); } catch (Exception) { }
     }
 }

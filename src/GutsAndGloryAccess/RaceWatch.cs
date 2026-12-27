@@ -71,6 +71,7 @@ internal static class RaceWatch
         _dismounted = false;
         _stunter = null;
         _stunt = "";
+        RaceCues.OnSceneLoaded();
     }
 
     public static void Tick()
@@ -89,6 +90,7 @@ internal static class RaceWatch
         if (!VehicleMenu.playerIsSpawned || _vm.newVehicle == null)
         {
             _spawned = false;
+            RaceCues.Idle();
             return;
         }
         if (!_spawned)
@@ -112,7 +114,7 @@ internal static class RaceWatch
             _nextNumber = Next() != null ? Next().Number : 0;
             Intro();
         }
-        if (!_introDone) return;
+        if (!_introDone) { RaceCues.Idle(); return; }
 
         if (now >= _nextPoll)
         {
@@ -120,6 +122,7 @@ internal static class RaceWatch
             Progress();
         }
         Crash(now);
+        Beacon();
         Stunts();
         Signs();
     }
@@ -202,6 +205,7 @@ internal static class RaceWatch
         if (next == null || next.Number <= _nextNumber) return;
         var passed = _cps.Find(c => c.Number == _nextNumber);
         _nextNumber = next.Number;
+        if (passed != null) RaceCues.Passed(passed.Save);
         if (!Settings.Checkpoints || passed == null) return;
         var parts = new List<string> { Name(passed) };
         if (passed.Save) parts.Add(Strings.Saved);
@@ -210,6 +214,15 @@ internal static class RaceWatch
     }
 
     // ---- crash, stunts, signs ------------------------------------------------------------
+
+    private static void Beacon()
+    {
+        var car = _vm.newVehicle.transform;
+        var next = Next();
+        var active = Hotkeys.InRace() && !RiderDismount.riderIsDismounted && !Checkpoint.finishLineReached;
+        RaceCues.Tick(active, car.position, car.forward, next != null ? PositionOf(next) : (Vector3?)null,
+            next != null && next.Save, next != null && next.Finish);
+    }
 
     private static void Crash(float now)
     {
