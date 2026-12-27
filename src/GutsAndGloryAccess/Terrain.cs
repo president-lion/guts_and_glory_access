@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GutsAndGloryAccess;
 
-internal enum HazardKind { Moving, Explosive, Shooter, Blade, Laser }
+internal enum HazardKind { Moving, Explosive, Shooter, Blade, Laser, Bolt }
 
 /// <summary>
 /// What is around the vehicle, from Unity physics queries, for the race cues. Run every 0.1 s.
@@ -17,6 +17,7 @@ internal enum HazardKind { Moving, Explosive, Shooter, Blade, Laser }
 /// - Hazards: every 0.25 s, colliders within 35 m are sampled; one that moved faster than 2.5 m/s
 ///   or turned faster than 120 degrees a second since the last sample (and is not the player, a
 ///   pedestrian, or a checkpoint) is a hazard. The nearest one approaching counts.
+/// - Bolts: shots of PrefabShooter turrets, followed from the moment they are fired (see ShotsAndBolts).
 /// - Known dangers count whether they move or not (found every 3 s by type): explosives
 ///   (ContactExplosive, TimedExplosive, GasMine, SeekerBomb), shooters (PrefabShooter, the
 ///   crossbow turrets; ProjectileSpawner, ArcShooter, clscannon), lasers (LaserTurret, LaserSpawner,
@@ -35,14 +36,30 @@ internal static class Terrain
     public static bool ObstacleFound;
     public static float ObstacleTime, ObstacleBearing;
     public static string ObstacleName = "";
-    public static bool HazardFound;
-    public static float HazardDistance, HazardBearing, HazardClosing;
-    public static string HazardName = "";
-    public static HazardKind HazardKind;
-    public static Vector3 HazardPoint;
+    /// <summary>The nearest of one kind of danger.</summary>
+    public struct Threat
+    {
+        public bool Found;
+        public float Distance, Bearing, Closing;
+        public Vector3 Point;
+        public string Name;
+        public HazardKind Kind;
+    }
+
+    /// <summary>Moving or spinning things (not bolts), bolts in flight, turrets and lasers, explosives.</summary>
+    public static Threat Mover, Bolt, Turret, Bomb;
+    /// <summary>The nearest of all four, for the H key.</summary>
+    public static Threat Nearest;
+    /// <summary>Counts shots by turrets within TurretRange; the cues play a zap when it goes up.</summary>
+    public static int Shots;
+
+    private const float BoltRange = 30f, TurretRange = 40f, BombRange = 30f;
 
     private struct Known { public Transform T; public HazardKind Kind; }
     private static readonly List<Known> _known = new List<Known>();
+    private static readonly Dictionary<PrefabShooter, float> _shooters = new Dictionary<PrefabShooter, float>();
+    private static readonly List<Rigidbody> _bolts = new List<Rigidbody>();
+    private static readonly HashSet<Collider> _boltColliders = new HashSet<Collider>();
     private static float _nextKnown;
     public static float HeightAboveGround = -1f;
     public static float Speed;
@@ -68,6 +85,9 @@ internal static class Terrain
         _samples.Clear();
         _ignore.Clear();
         _known.Clear();
+        _shooters.Clear();
+        _bolts.Clear();
+        _boltColliders.Clear();
         _nextKnown = 0f;
         Clear();
         if (vehicle == null) return;
@@ -79,7 +99,8 @@ internal static class Terrain
     private static void Clear()
     {
         Left = Right = default(Side);
-        DropFound = ObstacleFound = HazardFound = false;
+        DropFound = ObstacleFound = false;
+        Mover = Bolt = Turret = Bomb = Nearest = default(Threat);
         HeightAboveGround = -1f;
         Speed = 0f;
     }
@@ -121,7 +142,7 @@ internal static class Terrain
         var best = float.MaxValue;
         for (var i = 0; i < n; i++)
         {
-            if (Skip(_hits[i].collider) || _hits[i].distance >= best) continue;
+            if (Skip(_hits[i].collider) || _boltColliders.Contains(_hits[i].collider) || _hits[i].distance >= best) continue;
             best = _hits[i].distance;
             hit = _hits[i];
         }
@@ -158,6 +179,7 @@ internal static class Terrain
             DropAhead(p, ground, vel, fwd);
         }
         ObstacleAhead(p, vel, fwd);
+        ShotsAndBolts(p, vel, fwd);
     }
 
     private static Side EdgeOn(Vector3 p, float ground, Vector3 side, Vector3 ahead)
@@ -244,20 +266,73 @@ internal static class Terrain
         AddKnown<LaserSpawner>(HazardKind.Laser);
         AddKnown<ReflectorTurret>(HazardKind.Laser);
         AddKnown<CircularSawBlade>(HazardKind.Blade);
+        foreach (var ps in Object.FindObjectsOfType<PrefabShooter>())
+            if (ps != null && !_shooters.ContainsKey(ps)) _shooters[ps] = ps.m_lastShot;
+    }
+
+    /// <summary>
+    /// Every 0.1 s. PrefabShooter.Fire instantiates m_bulletPrefab ("name(Clone)") and sets m_lastShot;
+    /// when m_lastShot changes, the new clones are found and followed until they are destroyed
+    /// (after m_bulletLifetime). The nearest bolt within 30 m is Bolt.
+    /// </summary>
+    private static void ShotsAndBolts(Vector3 p, Vector3 carVel, Vector3 fwd)
+    {
+        var fired = false;
+        var names = new HashSet<string>();
+        var keys = new List<PrefabShooter>(_shooters.Keys);
+        foreach (var ps in keys)
+        {
+            if (ps == null) { _shooters.Remove(ps); continue; }
+            if (ps.m_lastShot == _shooters[ps]) continue;
+            _shooters[ps] = ps.m_lastShot;
+            fired = true;
+            if (ps.m_bulletPrefab != null) names.Add(ps.m_bulletPrefab.name + "(Clone)");
+            if (Vector3.Distance(ps.transform.position, p) <= TurretRange) Shots++;
+        }
+        if (fired && names.Count > 0)
+            foreach (var rb in Object.FindObjectsOfType<Rigidbody>())
+                if (rb != null && names.Contains(rb.name) && !_bolts.Contains(rb))
+                {
+                    _bolts.Add(rb);
+                    foreach (var c in rb.GetComponentsInChildren<Collider>(true)) _boltColliders.Add(c);
+                }
+
+        Bolt = default(Threat);
+        var best = float.MaxValue;
+        for (var i = _bolts.Count - 1; i >= 0; i--)
+        {
+            var rb = _bolts[i];
+            if (rb == null) { _bolts.RemoveAt(i); continue; }
+            var to = p - rb.position;
+            var d = to.magnitude;
+            if (d > BoltRange || d >= best) continue;
+            var closing = Vector3.Dot(rb.velocity - carVel, to.normalized);
+            if (closing < 0f && d > 4f) continue; // flying away
+            best = d;
+            Bolt = new Threat { Found = true, Distance = d, Bearing = Bearing(fwd, -to), Closing = Mathf.Max(0f, closing), Point = rb.position, Name = rb.name, Kind = HazardKind.Bolt };
+        }
+        if (_bolts.Count == 0) _boltColliders.Clear();
+        Pick();
+    }
+
+    private static void Pick()
+    {
+        Nearest = default(Threat);
+        foreach (var t in new[] { Bolt, Mover, Turret, Bomb })
+            if (t.Found && (!Nearest.Found || t.Distance < Nearest.Distance)) Nearest = t;
     }
 
     private static void Hazards(float now)
     {
-        HazardFound = false;
         if (now >= _nextKnown) { _nextKnown = now + 3f; FindKnown(); }
         var p = _car.position;
         var fwd = _car.forward;
         var carVel = _body != null ? _body.velocity : Vector3.zero;
         var seen = new HashSet<int>();
-        var best = float.MaxValue;
+        var mover = default(Threat);
         foreach (var c in Physics.OverlapSphere(p, HazardRange, ~0, QueryTriggerInteraction.Collide))
         {
-            if (Skip(c)) continue;
+            if (Skip(c) || _boltColliders.Contains(c)) continue;
             var t = c.transform;
             var id = c.GetInstanceID();
             seen.Add(id);
@@ -280,29 +355,22 @@ internal static class Terrain
             var closing = Vector3.Dot(move - carVel, toCar);
             // Moving away and not spinning: no threat.
             if (!spinning && closing < 0f && d > 5f) continue;
-            if (d >= best) continue;
-            best = d;
-            HazardDistance = d;
-            HazardBearing = Bearing(fwd, closest - p);
-            HazardClosing = Mathf.Max(0f, closing);
-            HazardName = c.name;
-            HazardKind = spinning && !moving ? HazardKind.Blade : HazardKind.Moving;
-            HazardPoint = closest;
+            if (mover.Found && d >= mover.Distance) continue;
+            mover = new Threat { Found = true, Distance = d, Bearing = Bearing(fwd, closest - p), Closing = Mathf.Max(0f, closing), Point = closest, Name = c.name, Kind = spinning && !moving ? HazardKind.Blade : HazardKind.Moving };
         }
+        var turret = default(Threat);
+        var bomb = default(Threat);
         foreach (var k in _known)
         {
             if (k.T == null || !k.T.gameObject.activeInHierarchy) continue;
             var d = Vector3.Distance(k.T.position, p);
-            if (d > HazardRange || d >= best) continue;
-            best = d;
-            HazardDistance = d;
-            HazardBearing = Bearing(fwd, k.T.position - p);
-            HazardClosing = 0f;
-            HazardName = k.T.name;
-            HazardKind = k.Kind;
-            HazardPoint = k.T.position;
+            var th = new Threat { Found = true, Distance = d, Bearing = Bearing(fwd, k.T.position - p), Point = k.T.position, Name = k.T.name, Kind = k.Kind };
+            if (k.Kind == HazardKind.Explosive) { if (d <= BombRange && (!bomb.Found || d < bomb.Distance)) bomb = th; }
+            else if (k.Kind == HazardKind.Shooter || k.Kind == HazardKind.Laser) { if (d <= TurretRange && (!turret.Found || d < turret.Distance)) turret = th; }
+            else if (d <= HazardRange && (!mover.Found || d < mover.Distance)) mover = th;
         }
-        HazardFound = best < float.MaxValue;
+        Mover = mover; Turret = turret; Bomb = bomb;
+        Pick();
         if (_samples.Count > 4000)
         {
             var stale = new List<int>();

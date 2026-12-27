@@ -1,0 +1,464 @@
+{
+  "calmsynth": 15,
+  "name": "Turret Laser",
+  "author": "president-lion",
+  "modules": [
+    {
+      "kind": "output",
+      "name": "master",
+      "voicing": "global",
+      "settings": {},
+      "rests": {}
+    },
+    {
+      "kind": "MIDI notes",
+      "name": "MIDI notes",
+      "voicing": "per_input_note",
+      "settings": {},
+      "rests": {}
+    },
+    {
+      "kind": "note",
+      "name": "note",
+      "voicing": "per_voice",
+      "settings": {
+        "bend range": 12.0,
+        "chord window": 50.0,
+        "fade time": 3.0,
+        "glide always": false,
+        "glide by": "time",
+        "glide halfway": 0.5,
+        "glide rate": 24.0,
+        "glide time": 0.1,
+        "mod wheel at start": 0.0,
+        "notes held": "all",
+        "old notes": "as the polyphony suits",
+        "order counts": "held keys",
+        "polyphony": "16 voices",
+        "random seed": "fixed",
+        "release hold": 0.0,
+        "reuse old voice if key is played again": false,
+        "seed": 0.0,
+        "smart glide": "off",
+        "spares": 8
+      },
+      "rests": {
+        "gate in": 0.0,
+        "pitch in": 0.0,
+        "pressure in": 0.0,
+        "velocity in": 0.0
+      }
+    },
+    {
+      "kind": "wavetable",
+      "name": "WT1",
+      "voicing": "per_voice",
+      "settings": {
+        "blend law": "even",
+        "detune curve": 1.5,
+        "detune law": "by the detune curve",
+        "interpolation": "crossfade",
+        "key tracking": 1.0,
+        "oversampling": "none",
+        "quality": "eighth octave steps",
+        "random phase": 0.0,
+        "random seed": "by time",
+        "rebuild time": 3.0,
+        "remap points": 2,
+        "retrigger": "every note",
+        "seed": 0.0,
+        "spectral warp mode": "none",
+        "spread law": "by place",
+        "spread mode": "sides",
+        "sync": "off",
+        "table": {
+          "name": "sine",
+          "table": 0
+        },
+        "unison": 3,
+        "warp mode": "none"
+      },
+      "rests": {
+        "blend": 0.800000011920929,
+        "copy FM depth": 0.25,
+        "detune": 0.15000000596046448,
+        "frame": 0.0,
+        "frame spread": 0.0,
+        "frequency": 440.0,
+        "linear pitch": 0.0,
+        "phase": 0.0,
+        "pitch": 0.0,
+        "ratio": 1.0,
+        "remap point 1 halfway": 0.5,
+        "remap point 1 length": 1.0,
+        "remap point 1 start": 0.0,
+        "remap point 2 halfway": 0.5,
+        "remap point 2 length": 0.0,
+        "remap point 2 start": 1.0,
+        "spectral warp": 0.0,
+        "spread": 1.0,
+        "sweep": 0.5,
+        "sync": 0.0,
+        "sync window": 0.5,
+        "trigger": 0.0,
+        "warp": 0.0,
+        "warp phase": 0.0,
+        "warp spread": 0.0
+      }
+    },
+    {
+      "kind": "summed voices",
+      "name": "voice sum",
+      "voicing": "per_voice",
+      "settings": {},
+      "rests": {
+        "amplitude": 0.25,
+        "dB": 0.0,
+        "minimixer output dB": -8.0
+      }
+    },
+    {
+      "kind": "lush reverb (Surge XT)",
+      "name": "space",
+      "voicing": "global",
+      "settings": {},
+      "rests": {
+        "buildup": 1.0,
+        "damping": 14000.0,
+        "decay": 0.8999999761581421,
+        "diffusion": 1.0,
+        "low damping": 300.0,
+        "mix": 0.15000000596046448,
+        "modulation": 0.0024999999441206455,
+        "pre-delay": 0.0625,
+        "size": 1.0,
+        "width": 1.0
+      }
+    },
+    {
+      "kind": "envelope",
+      "name": "pew",
+      "voicing": "per_voice",
+      "settings": {
+        "decay shape": "timed",
+        "mode": "gated",
+        "release shape": "timed",
+        "retrigger": "every note",
+        "retrigger on glide": false
+      },
+      "rests": {
+        "attack": 0.0010000000474974513,
+        "attack halfway": 0.5,
+        "decay": 0.15000000596046448,
+        "decay halfway": 0.5,
+        "gate": 1.0,
+        "hold": 0.0,
+        "release": 0.05000000074505806,
+        "release halfway": 0.5,
+        "sustain": 0.0
+      }
+    },
+    {
+      "kind": "modulation",
+      "name": "mod1",
+      "voicing": "follow",
+      "settings": {
+        "highest": 1.0,
+        "lowest": 0.0
+      },
+      "rests": {
+        "maximum": 24.0,
+        "minimum": 0.0
+      }
+    },
+    {
+      "kind": "LFO (Surge XT)",
+      "name": "vib",
+      "voicing": "per_voice",
+      "settings": {
+        "MSEG edit mode": "envelope",
+        "MSEG endpoint": "free",
+        "MSEG loop end point": 4,
+        "MSEG loop mode": "gated loop",
+        "MSEG loop start point": 3,
+        "block smoothing": true,
+        "deform type": "type 1",
+        "envelope": true,
+        "envelope releases": false,
+        "extra outputs scaled": false,
+        "rate off": false,
+        "scene LFO": false,
+        "scene retrigger": "first note",
+        "segment 1 deform": "on",
+        "segment 1 retrigger": "none",
+        "segment 1 type": "linear",
+        "segment 2 deform": "on",
+        "segment 2 retrigger": "none",
+        "segment 2 type": "linear",
+        "segment 3 deform": "on",
+        "segment 3 retrigger": "none",
+        "segment 3 type": "linear",
+        "segment 4 deform": "on",
+        "segment 4 retrigger": "none",
+        "segment 4 type": "linear",
+        "segments": 4,
+        "shape": "sine",
+        "step 1 trigger": "none",
+        "step 10 trigger": "none",
+        "step 11 trigger": "none",
+        "step 12 trigger": "none",
+        "step 13 trigger": "none",
+        "step 14 trigger": "none",
+        "step 15 trigger": "none",
+        "step 16 trigger": "none",
+        "step 2 trigger": "none",
+        "step 3 trigger": "none",
+        "step 4 trigger": "none",
+        "step 5 trigger": "none",
+        "step 6 trigger": "none",
+        "step 7 trigger": "none",
+        "step 8 trigger": "none",
+        "step 9 trigger": "none",
+        "step loop end": 16,
+        "step loop start": 1,
+        "trigger mode": "keytrigger",
+        "unipolar": false
+      },
+      "rests": {
+        "amplitude": 1.0,
+        "attack": 0.0,
+        "decay": 1.0,
+        "deform": 0.0,
+        "delay": 0.0,
+        "end level": 0.0,
+        "hold": 0.0,
+        "phase": 0.0,
+        "rate": 7.0,
+        "release": 32.0,
+        "segment 1 control": 0.800000011920929,
+        "segment 1 control time": 0.5,
+        "segment 1 duration": 1.0,
+        "segment 1 level": 0.0,
+        "segment 2 control": 0.800000011920929,
+        "segment 2 control time": 0.5,
+        "segment 2 duration": 1.0,
+        "segment 2 level": 1.0,
+        "segment 3 control": 0.5,
+        "segment 3 control time": 0.800000011920929,
+        "segment 3 duration": 1.0,
+        "segment 3 level": 0.5,
+        "segment 4 control": 0.5,
+        "segment 4 control time": 0.800000011920929,
+        "segment 4 duration": 1.0,
+        "segment 4 level": 0.5,
+        "shuffle": 0.0,
+        "step 1": 0.0,
+        "step 10": 0.0,
+        "step 11": 0.0,
+        "step 12": 0.0,
+        "step 13": 0.0,
+        "step 14": 0.0,
+        "step 15": 0.0,
+        "step 16": 0.0,
+        "step 2": 0.0,
+        "step 3": 0.0,
+        "step 4": 0.0,
+        "step 5": 0.0,
+        "step 6": 0.0,
+        "step 7": 0.0,
+        "step 8": 0.0,
+        "step 9": 0.0,
+        "sustain": 1.0
+      }
+    },
+    {
+      "kind": "modulation",
+      "name": "mod2",
+      "voicing": "follow",
+      "settings": {
+        "highest": 1.0,
+        "lowest": -1.0
+      },
+      "rests": {
+        "maximum": 0.3499999940395355,
+        "minimum": -0.3499999940395355
+      }
+    },
+    {
+      "kind": "state variable",
+      "name": "beam",
+      "voicing": "follow",
+      "settings": {
+        "key tracking": 0.0,
+        "response": "low pass"
+      },
+      "rests": {
+        "Q": 3.0,
+        "cutoff": 2600.0
+      }
+    },
+    {
+      "kind": "envelope",
+      "name": "amp",
+      "voicing": "per_voice",
+      "settings": {
+        "decay shape": "timed",
+        "mode": "gated",
+        "release shape": "timed",
+        "retrigger": "every note",
+        "retrigger on glide": false
+      },
+      "rests": {
+        "attack": 0.004000000189989805,
+        "attack halfway": 0.5,
+        "decay": 1.0,
+        "decay halfway": 0.5,
+        "gate": 1.0,
+        "hold": 0.0,
+        "release": 0.25,
+        "release halfway": 0.5,
+        "sustain": 0.75
+      }
+    },
+    {
+      "kind": "modulation",
+      "name": "mod3",
+      "voicing": "follow",
+      "settings": {
+        "highest": 1.0,
+        "lowest": 0.0
+      },
+      "rests": {
+        "maximum": 1.0,
+        "minimum": 0.0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": [
+        "voice sum",
+        "audio"
+      ],
+      "to": [
+        "space",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "space",
+        "audio"
+      ],
+      "to": [
+        "master",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "pew",
+        "level"
+      ],
+      "to": [
+        "mod1",
+        "signal"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "mod1",
+        "modulation"
+      ],
+      "to": [
+        "WT1",
+        "pitch"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "vib",
+        "LFO"
+      ],
+      "to": [
+        "mod2",
+        "signal"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "mod2",
+        "modulation"
+      ],
+      "to": [
+        "WT1",
+        "pitch"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "WT1",
+        "audio"
+      ],
+      "to": [
+        "beam",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "beam",
+        "audio"
+      ],
+      "to": [
+        "voice sum",
+        "audio"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "amp",
+        "level"
+      ],
+      "to": [
+        "mod3",
+        "signal"
+      ],
+      "delayed": false,
+      "combines": "adds"
+    },
+    {
+      "from": [
+        "mod3",
+        "modulation"
+      ],
+      "to": [
+        "voice sum",
+        "minimixer output amplitude"
+      ],
+      "delayed": false,
+      "combines": "multiplies"
+    }
+  ],
+  "tables": [
+    {
+      "data": "eAHt0a9LAwEYxvF3MGGIEzFoMgyZwTDUMJigZWlg9w9YsAoK1sUdjAVZNVhvVQw2fxTxVixjwWQz3ZrRZ9+JyWA0PC/v+N7GbXf3Wfvs4rwQEYVi/MxC7NxGdJ6+P6DDNH2cv+/QUXZEh+k2rbZWqc6hjf77g45jlGW0V7uj+h06Sa5otXVJk26X6rp0mp/SRr9N64NjquvS3aUm7dX2aXNtj+p+6OJ4k06SDbp1s051n/TloEyTbomWKkWqe6Yrh5/3Oo5pntPr5Q+q56LPJ2+0PhjTSvmV6nmpvtvRa7buTEF/7Dxhj2DsAEPYIRg7wBB2CMYOMIQdgrEDDGGHYOwAQ9ghGDvAEHYI5k8OOtPnCUFrByFo7SAErR2EoLWDELR2EILWDkLQ2kEIWjsIQWsHIWjtIAStHYSgtYMQtHYQgtYOQtD+C4df7iO+AFs5Pts="
+    }
+  ]
+}

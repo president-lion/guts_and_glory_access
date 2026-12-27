@@ -35,6 +35,57 @@ CALMSYNTH_PATCH=drum.calmsynth $CS setting instrument1 exciter "felt hammer" > /
 # In the air: a held clarinet bent by the vehicle's pitch, with a fifth when level.
 mk clarinet clarinet 7 12 0.2 1.5 "Air Clarinet"
 
+# Modulation depth of the connection a just-inserted modulator made: depth <module> <min> <max>
+depth_of() { m=$($CS show $1 | grep -o 'by "mod[0-9]*"' | head -1 | grep -o 'mod[0-9]*'); $CS depth $m $2 $3 > /dev/null; }
+amp_env() { # attack decay sustain release
+  $CS insert envelope --name amp before "voice sum" "minimixer output amplitude" > /dev/null 2>&1
+  depth_of amp 0 1
+  $CS set amp attack $1 > /dev/null; $CS set amp decay $2 > /dev/null
+  $CS set amp sustain $3 > /dev/null; $CS set amp release $4 > /dev/null
+}
+base() { # name bend reverb-mix reverb-decay dB title
+  export CALMSYNTH_PATCH=$1.calmsynth
+  rm -f $1.calmsynth; $CS new $1.calmsynth > /dev/null 2>&1
+  $CS setting note "bend range" $2 > /dev/null
+  $CS setting note "random seed" fixed > /dev/null
+  c=$($CS show | grep '"voice sum" audio to "master"' | grep -o 'connection [0-9]*' | grep -o '[0-9]*')
+  $CS insert "lush reverb (Surge XT)" --name space between $c > /dev/null 2>&1
+  $CS set space mix $3 > /dev/null; $CS set space decay $4 > /dev/null
+  $CS set "voice sum" "minimixer output dB" $5 > /dev/null
+  $CS name "$6" > /dev/null; $CS author president-lion > /dev/null
+}
+
+# Crossbow bolts in flight: wind. Pink noise through a resonant band pass that follows the key, so
+# the mod's pitch bend sweeps the whistle up as a bolt closes in.
+base whoosh 12 0.3 1.4 10 "Bolt Whoosh"
+$CS replace WT1 "pink noise" > /dev/null 2>&1
+c=$($CS show | grep 'audio to "voice sum" audio' | grep -o 'connection [0-9]*' | grep -o '[0-9]*')
+$CS insert "band pass" --name wind between $c > /dev/null 2>&1
+$CS setting wind "key tracking" 1 > /dev/null; $CS set wind cutoff 900 > /dev/null; $CS set wind Q 2.2 > /dev/null
+amp_env 0.12 1 1 0.35
+
+# Turrets: a laser. A detuned saw that drops two octaves in 0.15 s each time a note starts (the mod
+# restarts it when the turret fires: "pew"), then hums with a 7 Hz vibrato through a resonant low pass.
+base laser 12 0.15 0.9 -8 "Turret Laser"
+$CS table harmonics WT1 "if(h <= 40, 1 / h, 0)" > /dev/null
+$CS setting WT1 unison 3 > /dev/null; $CS set WT1 detune 0.15 > /dev/null
+$CS insert envelope --name pew before WT1 pitch > /dev/null 2>&1
+depth_of pew 0 24
+$CS set pew attack 0.001 > /dev/null; $CS set pew decay 0.15 > /dev/null; $CS set pew sustain 0 > /dev/null; $CS set pew release 0.05 > /dev/null
+$CS insert "LFO (Surge XT)" --name vib before WT1 pitch > /dev/null 2>&1
+depth_of vib -0.35 0.35
+$CS set vib rate 7 > /dev/null
+c=$($CS show | grep '"WT1" audio to "voice sum" audio' | grep -o 'connection [0-9]*' | grep -o '[0-9]*')
+$CS insert "low pass" --name beam between $c > /dev/null 2>&1
+$CS set beam cutoff 2600 > /dev/null; $CS set beam Q 3 > /dev/null
+amp_env 0.004 1 0.75 0.25
+
+# Explosives: a time bomb's tick-tock on A, a short metal tine struck hard (the mod alternates A6 and A5).
+mk tick marimba 14 2 0.08 0.6 "Time Bomb Tick"
+CALMSYNTH_PATCH=tick.calmsynth $CS setting instrument1 part tine > /dev/null
+CALMSYNTH_PATCH=tick.calmsynth $CS set instrument1 "treble decay" 0.06 > /dev/null
+CALMSYNTH_PATCH=tick.calmsynth $CS set instrument1 "bass decay" 0.12 > /dev/null
+
 [ "$1" = render ] || exit 0
 mkdir -p ../../research/patches
 r() { CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../../research/patches/$1.wav --notes "$2" 2>&1 | grep -E "^level|loudness" | tr '\n' ' '; echo " <- $1"; }
@@ -44,3 +95,6 @@ r violin "E6:0.1 E6:0.1 E6:0.1 E6:0.1 E6:0.1 E6:0.1"
 r flute "A4:2.5"
 r drum "A2:0.25 A2:0.25 A2:0.25"
 r clarinet "D4+A4:2.5"
+r whoosh "A4:2"
+r laser "A3:0.4 A3:1.2"
+r tick "A6:0.25 A5:0.25 A6:0.25 A5:0.25"

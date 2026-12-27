@@ -315,15 +315,17 @@ internal static class RaceWatch
     public static void SayHazard()
     {
         if (!Ready()) return;
-        if (!Terrain.HazardFound) { Speech.Say(Strings.NoHazard); return; }
+        var h = Terrain.Nearest;
+        if (!h.Found) { Speech.Say(Strings.NoHazard); return; }
         var car = _vm.newVehicle.transform;
-        var kind = Terrain.HazardKind == HazardKind.Explosive ? Strings.HazardExplosive
-            : Terrain.HazardKind == HazardKind.Shooter ? Strings.HazardShooter
-            : Terrain.HazardKind == HazardKind.Blade ? Strings.HazardBlade
-            : Terrain.HazardKind == HazardKind.Laser ? Strings.HazardLaser
+        var kind = h.Kind == HazardKind.Explosive ? Strings.HazardExplosive
+            : h.Kind == HazardKind.Shooter ? Strings.HazardShooter
+            : h.Kind == HazardKind.Blade ? Strings.HazardBlade
+            : h.Kind == HazardKind.Laser ? Strings.HazardLaser
+            : h.Kind == HazardKind.Bolt ? Strings.HazardBolt
             : Strings.HazardMoving;
-        var to = Terrain.HazardPoint - car.position;
-        Speech.Say(kind + ", " + RaceFormat.Where(new Vector3(to.x, 0, to.z).magnitude, Terrain.HazardBearing, to.y));
+        var to = h.Point - car.position;
+        Speech.Say(kind + ", " + RaceFormat.Where(new Vector3(to.x, 0, to.z).magnitude, h.Bearing, to.y));
     }
 
     /// <summary>T: race time, next checkpoint of the total, best time.</summary>

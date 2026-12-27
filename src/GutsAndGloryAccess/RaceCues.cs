@@ -20,9 +20,12 @@ namespace GutsAndGloryAccess;
 /// - How am I flying? In the air (no wheel down, more than 0.7 m up, for 0.15 s) a clarinet holds D4,
 ///   bent up when the nose is up and down when it is down (12 semitones at 90 degrees), panned to the
 ///   side you are rolled. Level, it adds the fifth (A4): ready to land. Upside down, a clashing E flat.
-/// - Is something dangerous near? A violin (violin.calmsynth) from the nearest danger within 35 m,
-///   louder nearer: C6 fast tremolo for something moving or spinning (bent up as it closes in),
-///   A5 tremolo for a turret or laser, F#5 slow pulse for an explosive.
+/// - What is dangerous near? Each kind on its own sound, from its direction, louder nearer:
+///   turrets and lasers within 40 m hum like a laser (laser.calmsynth, A3), and each shot restarts
+///   the note so it zaps down two octaves; bolts flying at you within 30 m are rushing wind
+///   (whoosh.calmsynth, filtered noise) whistling higher as they close in; explosives within 30 m tick
+///   like a time bomb on A (tick.calmsynth, A6 and A5 alternating, every 0.5 s far to 0.12 s close);
+///   anything else moving or spinning within 35 m is a high violin tremolo (violin.calmsynth).
 /// - Bells (bell.calmsynth): passing a checkpoint strums C E G, a save point C E G C E, the finish
 ///   the whole F chord.
 /// All but the bells stop while the rider is off, paused, or before the intro. Changes go to cues.log.
@@ -65,6 +68,14 @@ internal static class RaceCues
                 _lapsed = now;
             }
             else if (_key >= 0 && now - _lapsed >= 0.25f) Stop();
+        }
+
+        /// <summary>Lets the held note go and strikes it again at once (a turret's zap).</summary>
+        public void Restart()
+        {
+            if (_key < 0 || Cue == null) return;
+            Cue.NoteOff(_key);
+            Cue.NoteOn(_key, 0.8f);
         }
 
         public void Stop()
@@ -111,14 +122,18 @@ internal static class RaceCues
 
     private static bool _loaded;
     private static CueSynth.Cue _bell;
-    private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat();
+    private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat(), _tick = new Beat();
+    private static readonly Held _whoosh = new Held { Name = "bolt" }, _laser = new Held { Name = "turret" };
+    private static int _shots;
+    private static bool _tickTock;
+    private static string _hazardLog;
     private static readonly Held _edgeL = new Held { Name = "edge left" }, _edgeR = new Held { Name = "edge right" };
     private static readonly Held _drop = new Held { Name = "drop ahead" };
     private static readonly Held _air = new Held { Name = "air" }, _airFifth = new Held { Name = "air level" };
     private static int _beat;
     private static bool _finished;
     private static float _airborneSince = -1f;
-    private static bool _obstacleLogged, _hazardLogged;
+    private static bool _obstacleLogged;
 
     private struct Pending { public CueSynth.Cue Cue; public float At; public int Key; public float Velocity; public bool Off; }
     private static readonly List<Pending> _pending = new List<Pending>();
@@ -139,6 +154,9 @@ internal static class RaceCues
         _air.Cue = CueSynth.Load("clarinet");
         _airFifth.Cue = _air.Cue;
         _tremolo.Cue = CueSynth.Load("violin");
+        _whoosh.Cue = CueSynth.Load("whoosh");
+        _laser.Cue = CueSynth.Load("laser");
+        _tick.Cue = CueSynth.Load("tick");
     }
 
     public static void OnSceneLoaded() { StopAll(); _finished = false; }
@@ -149,7 +167,7 @@ internal static class RaceCues
         EnsureLoaded();
         var now = Time.unscaledTime;
         RunPending(now);
-        _beacon.Tick(now); _drum.Tick(now); _tremolo.Tick(now);
+        _beacon.Tick(now); _drum.Tick(now); _tremolo.Tick(now); _tick.Tick(now);
 
         if (Checkpoint.finishLineReached && !_finished)
         {
@@ -254,23 +272,54 @@ internal static class RaceCues
 
     private static void Hazard(float now)
     {
-        if (_tremolo.Cue == null || !Settings.Hazards || !Terrain.HazardFound) { _hazardLogged = false; return; }
-        if (!_hazardLogged)
+        var on = Settings.Hazards;
+        var log = Terrain.Nearest.Found ? Terrain.Nearest.Kind + " " + Terrain.Nearest.Name : null;
+        if (log != _hazardLog) { _hazardLog = log; if (log != null) Log.Append("cues.log", "hazard " + log + " at " + Mathf.RoundToInt(Terrain.Nearest.Distance) + " m"); }
+
+        // Moving or spinning things: a high violin tremolo, bent up as it closes in.
+        var m = Terrain.Mover;
+        if (on && m.Found && _tremolo.Cue != null)
         {
-            _hazardLogged = true;
-            Log.Append("cues.log", "hazard " + Terrain.HazardKind + " " + Terrain.HazardName + " at " + Mathf.RoundToInt(Terrain.HazardDistance) + " m");
+            _tremolo.Cue.Level(Near(m, 35f) * Master, Pan(m.Bearing));
+            _tremolo.Cue.Bend(Mathf.Clamp01(m.Closing / 15f) * 5f / 12f);
+            if (now >= _tremolo.Next) { _tremolo.Next = now + 0.075f; _tremolo.Hit(84, 0.7f, now, 0.06f); }
         }
-        var near = Mathf.Clamp01(1f - Terrain.HazardDistance / 35f);
-        var behind = Mathf.Abs(Terrain.HazardBearing) > 112.5f;
-        _tremolo.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, Pan(Terrain.HazardBearing));
-        _tremolo.Cue.Bend(Mathf.Clamp01(Terrain.HazardClosing / 15f) * 5f / 12f);
-        if (now < _tremolo.Next) return;
-        // Moving or spinning: fast high tremolo. Explosive: a slower pulse on F#5. Turret or laser: A5.
-        var kind = Terrain.HazardKind;
-        var key = kind == HazardKind.Explosive ? 78 : kind == HazardKind.Shooter || kind == HazardKind.Laser ? 81 : 84;
-        var rate = kind == HazardKind.Explosive ? 0.22f : kind == HazardKind.Shooter || kind == HazardKind.Laser ? 0.11f : 0.075f;
-        _tremolo.Next = now + rate;
-        _tremolo.Hit(key, 0.55f + 0.3f * near, now, Mathf.Min(0.12f, rate * 0.8f));
+
+        // Bolts in flight: rushing wind, whistling higher as one closes in faster.
+        var b = Terrain.Bolt;
+        _whoosh.Set(on && b.Found, 69, Near(b, 30f) * 1.2f * Master, Pan(b.Bearing), now, b.Found ? b.Name : null);
+        if (b.Found) _whoosh.Cue?.Bend(Mathf.Clamp01(b.Closing / 50f) * 7f / 12f);
+
+        // Turrets and lasers: a laser hum from the nearest; each shot restarts it with a falling zap.
+        var t = Terrain.Turret;
+        _laser.Set(on && t.Found, 57, Near(t, 40f) * Master, Pan(t.Bearing), now, t.Found ? t.Name : null);
+        if (Terrain.Shots != _shots)
+        {
+            _shots = Terrain.Shots;
+            if (on && _laser.On) _laser.Restart();
+        }
+
+        // Explosives: a time bomb ticking on A (A6, A5), faster nearer.
+        var e = Terrain.Bomb;
+        if (on && e.Found && _tick.Cue != null)
+        {
+            var near = Mathf.Clamp01(1f - e.Distance / 30f);
+            _tick.Cue.Level(Near(e, 30f) * Master, Pan(e.Bearing));
+            if (now >= _tick.Next)
+            {
+                _tick.Next = now + Mathf.Lerp(0.5f, 0.12f, near);
+                _tickTock = !_tickTock;
+                _tick.Hit(_tickTock ? 93 : 81, 0.8f, now, 0.05f);
+            }
+        }
+    }
+
+    private static float Near(Terrain.Threat t, float range)
+    {
+        if (!t.Found) return 0f;
+        var near = Mathf.Clamp01(1f - t.Distance / range);
+        var behind = Mathf.Abs(t.Bearing) > 112.5f;
+        return (0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f);
     }
 
     /// <summary>A checkpoint was passed (not the finish, which rings on its own).</summary>
@@ -307,10 +356,13 @@ internal static class RaceCues
     {
         if (_air.On) _air.Cue?.Bend(0f);
         if (_drop.On) _drop.Cue?.Bend(0f);
-        _beacon.Stop(); _drum.Stop(); _tremolo.Stop();
+        if (_whoosh.On) _whoosh.Cue?.Bend(0f);
+        _beacon.Stop(); _drum.Stop(); _tremolo.Stop(); _tick.Stop();
         _edgeL.Stop(); _edgeR.Stop(); _drop.Stop(); _air.Stop(); _airFifth.Stop();
+        _whoosh.Stop(); _laser.Stop();
+        _hazardLog = null;
         _airborneSince = -1f;
-        _obstacleLogged = _hazardLogged = false;
+        _obstacleLogged = false;
     }
 
     /// <summary>Outside a race: let pending bells finish, keep everything else quiet.</summary>
