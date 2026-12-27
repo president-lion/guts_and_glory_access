@@ -53,6 +53,9 @@ internal static class RaceWatch
     private static float _ejectPressed = -10f;
     private static StuntDetect _stunter;
     private static string _stunt = "";
+    private static float _health = -1f;
+    private static float _hitStart = -1f;
+    private static float _introTime;
     private static float _stuntStartScore;
     private static readonly List<SignInfo> _signs = new List<SignInfo>();
     private static readonly HashSet<string> _signsRead = new HashSet<string>();
@@ -113,6 +116,9 @@ internal static class RaceWatch
         if (!_introDone && now - _spawnTime >= introDelay)
         {
             _introDone = true;
+            _introTime = now;
+            _health = -1f;
+            _hitStart = -1f;
             Collect();
             CollectSigns();
             _nextNumber = Next() != null ? Next().Number : 0;
@@ -125,6 +131,7 @@ internal static class RaceWatch
             _nextPoll = now + 0.1f;
             Progress();
         }
+        Health(now);
         Crash(now);
         Beacon();
         Stunts();
@@ -154,17 +161,25 @@ internal static class RaceWatch
         Log.Debug("race",  + _cps.Count + " checkpoints, total " + _total + ", last saved " + VehicleMenu.lastCheckpointNumber);
     }
 
-    /// <summary>The active checkpoint with the lowest number.</summary>
+    /// <summary>
+    /// The active checkpoint with the lowest number past the last one saved; the finish only when no
+    /// other is active. Just after a respawn the finish can still be active (and numbered 0) before the
+    /// game's LinkCheckpoints runs: it was taken for the next checkpoint and the beacon led there.
+    /// </summary>
     private static Cp Next()
     {
-        Cp best = null;
+        Cp best = null, finish = null;
+        var after = VehicleMenu.lastCheckpointNumber;
         foreach (var cp in _cps)
         {
             if (cp.C == null || !cp.C.gameObject.activeInHierarchy) continue;
             cp.Number = cp.C.checkpointNumber;
+            if (cp.Finish) { finish = cp; continue; }
+            if (cp.Number <= after) continue;
             if (best == null || cp.Number < best.Number) best = cp;
         }
-        return best;
+        if (best == null && finish != null && finish.Number < _total) finish.Number = _total;
+        return best ?? finish;
     }
 
     private static Vector3 PositionOf(Cp cp)
@@ -206,7 +221,8 @@ internal static class RaceWatch
     private static void Progress()
     {
         var next = Next();
-        if (next == null || next.Number <= _nextNumber) return;
+        if (next == null || next.Number == _nextNumber) return;
+        if (next.Number < _nextNumber) { _nextNumber = next.Number; return; }
         var passed = _cps.Find(c => c.Number == _nextNumber);
         _nextNumber = next.Number;
         if (passed != null) RaceCues.Passed(passed.Save);
@@ -230,11 +246,41 @@ internal static class RaceWatch
             next != null && next.Save, next != null && next.Finish);
     }
 
+    /// <summary>
+    /// Bolts and other weapons take RiderDismount.riderHealth (a bolt 10 to 20, a head shot 100); at 0
+    /// the rider is thrown off. A respawn sets it back to 100. Hits are spoken as they land, a few
+    /// close together as one.
+    /// </summary>
+    private static void Health(float now)
+    {
+        var h = RiderDismount.riderHealth;
+        if (_health < 0f || h > _health) { _health = h; return; }
+        if (h < _health)
+        {
+            if (_hitStart < 0f) _hitStart = now;
+            _health = h;
+        }
+        if (_hitStart >= 0f && now - _hitStart >= 0.25f)
+        {
+            _hitStart = -1f;
+            Log.Append("cues.log", "hit, health " + Mathf.RoundToInt(h));
+            if (Settings.RaceAnnouncements && !RiderDismount.riderIsDismounted)
+                Speech.Say(string.Format(Strings.Hit, Mathf.Max(0, Mathf.RoundToInt(h))));
+        }
+    }
+
     private static void Crash(float now)
     {
         var off = RiderDismount.riderIsDismounted;
-        if (off && !_dismounted && !Checkpoint.finishLineReached && Settings.RaceAnnouncements)
-            Speech.Say(now - _ejectPressed < 1.5f ? Strings.Ejected : Strings.Crashed);
+        if (off && !_dismounted && !Checkpoint.finishLineReached)
+        {
+            var why = now - _ejectPressed < 1.5f ? Strings.Ejected : RiderDismount.riderHealth <= 0f ? Strings.CrashedHealth : Strings.Crashed;
+            Log.Append("cues.log", "crash: " + why + " health " + Mathf.RoundToInt(RiderDismount.riderHealth) +
+                ", speed " + Mathf.RoundToInt(Terrain.Speed) + " m/s" +
+                (Terrain.ObstacleFound ? ", obstacle " + Terrain.ObstacleName + " in " + Terrain.ObstacleTime.ToString("0.0") + " s" : "") +
+                (Terrain.Nearest.Found ? ", nearest hazard " + Terrain.Nearest.Kind + " " + Terrain.Nearest.Name + " at " + Mathf.RoundToInt(Terrain.Nearest.Distance) + " m" : ""));
+            if (Settings.RaceAnnouncements) Speech.Say(why);
+        }
         _dismounted = off;
     }
 
@@ -243,6 +289,8 @@ internal static class RaceWatch
         if (_stunter == null) return;
         var s = _stunter.stuntString ?? "";
         if (s.Length > 0 && _stunt.Length == 0) _stuntStartScore = _stunter.score;
+        // Just after a spawn the game measures a "jump" from where the last run ended ("Jump: 738 m").
+        if (Time.unscaledTime - _introTime < 2f) { _stunt = s; _stuntStartScore = _stunter.score; return; }
         if (s.Length == 0 && _stunt.Length > 0)
         {
             if (Settings.Stunts && _stunter.score > _stuntStartScore && !RiderDismount.riderIsDismounted && RaceFormat.StuntWorthSaying(_stunt))
@@ -350,6 +398,7 @@ internal static class RaceWatch
         if (_vm.speedText != null) parts.Add(RaceFormat.Speed(_vm.speedText.text));
         if (_vm.boostMeter != null) parts.Add(RaceFormat.Percent(_vm.boostMeter.value));
         if (_vm.gearText != null && _vm.gearText.isActiveAndEnabled) parts.Add(TextClean.Clean(_vm.gearText.text));
+        parts.Add(string.Format(Strings.HealthIs, Mathf.Max(0, Mathf.RoundToInt(RiderDismount.riderHealth))));
         Speech.Say(TextClean.Join(parts));
     }
 

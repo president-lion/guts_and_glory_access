@@ -306,6 +306,9 @@ internal static class Terrain
             var to = p - rb.position;
             var d = to.magnitude;
             if (d > BoltRange || d >= best) continue;
+            // Stuck in something (ImpaleProjectile moves a bolt to layer 13 once it sticks in the
+            // rider) or riding along with the vehicle: not a threat any more.
+            if (rb.gameObject.layer == 13 || rb.velocity.magnitude < 5f || (rb.velocity - carVel).magnitude < 5f) continue;
             var closing = Vector3.Dot(rb.velocity - carVel, to.normalized);
             if (closing < 0f && d > 4f) continue; // flying away
             best = d;

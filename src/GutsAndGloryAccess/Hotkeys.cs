@@ -12,7 +12,7 @@ namespace GutsAndGloryAccess;
 ///   F3                   repeat the last line
 ///   Home                 in a race: where the next checkpoint is
 ///   T                    in a race: time, next checkpoint of the total, best time
-///   G                    in a race: speed, boost, gear
+///   G                    in a race: speed, boost, gear, health
 ///   Y                    in a race: on the ground or in the air, upside down, pitch and roll
 ///   H                    in a race: the nearest hazard and where it is
 ///   PageUp / PageDown    in menus: read the screen's text line by line (Review)

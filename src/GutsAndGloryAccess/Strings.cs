@@ -71,6 +71,9 @@ internal static class Strings
     public const string TrackStartOne = "finish line only";
     public const string RespawnedAt = "respawned at checkpoint {0}";
     public const string Crashed = "Crashed.";
+    public const string CrashedHealth = "Killed, out of health.";
+    public const string Hit = "hit, health {0}";
+    public const string HealthIs = "health {0}";
     public const string Ejected = "Ejected.";
     public const string TimeIs = "time {0}";
     public const string Speed = "{0} {1}";
