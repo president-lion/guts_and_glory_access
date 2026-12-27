@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using MelonLoader;
+using Rewired;
+using UnityEngine;
+
+namespace GutsAndGloryAccess;
+
+/// <summary>
+/// The mod's own options, saved in UserData\MelonPreferences.cfg (category GutsAndGloryAccess),
+/// and the Ctrl+M menu that changes them. While the menu is open the game gets no keyboard
+/// input (its Rewired keyboard maps are switched off): Up/Down choose, Left/Right/Enter/Space change,
+/// Home/End jump, H or F1 explains, Escape or Ctrl+M closes.
+/// </summary>
+internal static class Settings
+{
+    private sealed class Option
+    {
+        public string Label;
+        public string Help;
+        public MelonPreferences_Entry<bool> Entry;
+    }
+
+    private static readonly List<Option> _options = new List<Option>();
+    private static MelonPreferences_Category _cat;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _rescue, _debug;
+    private static MelonPreferences_Entry<string> _backend;
+
+    /// <summary>Track and track group descriptions, setting notes, and hints after an item.</summary>
+    public static bool Descriptions { get { return Get(_descriptions); } }
+    /// <summary>"3 of 7" after each item.</summary>
+    public static bool Positions { get { return Get(_positions); } }
+    /// <summary>Ready, go, finish, and the respawn hint.</summary>
+    public static bool RaceAnnouncements { get { return Get(_race); } }
+    /// <summary>Select something when a screen opens with nothing selected.</summary>
+    public static bool FocusRescue { get { return Get(_rescue); } }
+    public static bool DebugLog { get { return _debug != null && _debug.Value; } }
+    public static string Backend { get { return _backend != null ? _backend.Value : "auto"; } }
+
+    public static void Init()
+    {
+        _cat = MelonPreferences.GetCategory("GutsAndGloryAccess") ?? MelonPreferences.CreateCategory("GutsAndGloryAccess", "Guts and Glory Access");
+        _backend = _cat.CreateEntry("Backend", "auto", "Speech backend", "Prism backend name (nvda, jaws, sapi, onecore, ...) or auto");
+        _descriptions = Add("Descriptions", true, Strings.OptDescriptions, Strings.OptDescriptionsHelp);
+        _positions = Add("Positions", true, Strings.OptPositions, Strings.OptPositionsHelp);
+        _race = Add("RaceAnnouncements", true, Strings.OptRace, Strings.OptRaceHelp);
+        _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);
+        _debug = Add("DebugLog", true, Strings.OptDebug, Strings.OptDebugHelp);
+    }
+
+    private static MelonPreferences_Entry<bool> Add(string id, bool def, string label, string help)
+    {
+        var e = _cat.CreateEntry(id, def, label);
+        _options.Add(new Option { Label = label, Help = help, Entry = e });
+        return e;
+    }
+
+    private static bool Get(MelonPreferences_Entry<bool> e) { return e == null || e.Value; }
+
+    private static void Save()
+    {
+        try { MelonPreferences.Save(); } catch (Exception ex) { Log.Once("Settings.Save", ex); }
+    }
+
+    // ---- the Ctrl+M menu -----------------------------------------------------------------
+
+    private static int _index;
+    private static int _openFrame;
+    private static readonly List<ControllerMap> _disabledMaps = new List<ControllerMap>();
+    public static bool Open { get; private set; }
+
+    public static void Toggle()
+    {
+        if (Open) { Close(); return; }
+        Open = true;
+        _openFrame = Time.frameCount;
+        BlockGame(true);
+        Speech.Say(Strings.SettingsTitle + ". " + Line());
+    }
+
+    private static void Close()
+    {
+        Open = false;
+        BlockGame(false);
+        Save();
+        Speech.Say(Strings.SettingsClosed);
+    }
+
+    /// <summary>The game reads keys through Rewired (driving and menu navigation alike).</summary>
+    private static void BlockGame(bool block)
+    {
+        try
+        {
+            if (!ReInput.isReady) return;
+            if (block)
+            {
+                _disabledMaps.Clear();
+                foreach (var p in ReInput.players.AllPlayers)
+                    foreach (var map in p.controllers.maps.GetMaps(ControllerType.Keyboard, 0))
+                        if (map.enabled) { map.enabled = false; _disabledMaps.Add(map); }
+            }
+            else
+            {
+                foreach (var map in _disabledMaps) if (map != null) map.enabled = true;
+                _disabledMaps.Clear();
+            }
+        }
+        catch (Exception ex) { Log.Once("Settings.Block", ex); }
+    }
+
+    /// <summary>Per frame while open, before the other keys.</summary>
+    public static void Tick()
+    {
+        if (!Open || Time.frameCount == _openFrame) return;
+        if (Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
+        if (Input.GetKeyDown(KeyCode.DownArrow)) Move(1);
+        else if (Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
+        else if (Input.GetKeyDown(KeyCode.Home)) { _index = 0; Speech.Say(Line()); }
+        else if (Input.GetKeyDown(KeyCode.End)) { _index = _options.Count - 1; Speech.Say(Line()); }
+        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Return) ||
+                 Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)) Change();
+        else if (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.F1)) Speech.Say(_options[_index].Help);
+    }
+
+    private static void Move(int step)
+    {
+        _index = (_index + step + _options.Count) % _options.Count;
+        Speech.Say(Line());
+    }
+
+    private static void Change()
+    {
+        var o = _options[_index];
+        o.Entry.Value = !o.Entry.Value;
+        Save();
+        Speech.Say(o.Entry.Value ? Strings.On : Strings.Off);
+    }
+
+    private static string Line()
+    {
+        var o = _options[_index];
+        return o.Label + ", " + (o.Entry.Value ? Strings.On : Strings.Off) + ", " + string.Format(Strings.Position, _index + 1, _options.Count);
+    }
+}

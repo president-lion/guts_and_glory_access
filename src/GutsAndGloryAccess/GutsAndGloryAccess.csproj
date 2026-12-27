@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>GutsAndGloryAccess</AssemblyName>
+    <RootNamespace>GutsAndGloryAccess</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>portable</DebugType>
+    <!-- Override on the command line: dotnet build -p:GamePath=... -->
+    <GamePath Condition="'$(GamePath)' == ''">D:\steamlib\steamapps\common\guts and glory</GamePath>
+    <MLDir>$(GamePath)\MelonLoader</MLDir>
+    <Managed>$(GamePath)\Guts and Glory_Data\Managed</Managed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Private=false: the game and the loader supply these, we must not ship copies. -->
+  <ItemGroup>
+    <!-- MelonLoader 0.5.7 x86: the newest release that boots on old Unity Mono (Setsuna FINDINGS). -->
+    <Reference Include="$(MLDir)\MelonLoader.dll" Private="false" />
+    <Reference Include="$(MLDir)\0Harmony.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(Managed)\Rewired_Core.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Deploy: the mod into Mods\, Prism into UserLibs\. -->
+  <Target Name="Deploy" AfterTargets="Build" Condition="Exists('$(GamePath)\MelonLoader') And '$(SkipDeploy)' != 'true'">
+    <MakeDir Directories="$(GamePath)\Mods;$(GamePath)\UserLibs" />
+    <!-- The running game locks the loaded DLL, but Windows lets a loaded file be renamed:
+         move it aside (MelonLoader only loads *.dll) so installing works while the game runs. -->
+    <Delete Files="$(GamePath)\Mods\$(TargetFileName).old" ContinueOnError="true" />
+    <Exec Command="move /y &quot;$(GamePath)\Mods\$(TargetFileName)&quot; &quot;$(GamePath)\Mods\$(TargetFileName).old&quot;"
+          Condition="Exists('$(GamePath)\Mods\$(TargetFileName)')" ContinueOnError="true" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GamePath)\Mods" />
+    <Copy SourceFiles="..\prism\build-x86\prism.dll" DestinationFolder="$(GamePath)\UserLibs"
+          Condition="Exists('..\prism\build-x86\prism.dll')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

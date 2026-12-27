@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+
+namespace GutsAndGloryAccess;
+
+/// <summary>
+/// Everything the mod says itself, in English. Game text is read as the game shows it.
+/// No Unity types (linked into the tests).
+/// </summary>
+internal static class Strings
+{
+    public const string Loaded = "Guts and Glory Access loaded";
+
+    // Item parts
+    public const string Position = "{0} of {1}";
+    public const string RoleSlider = "slider";
+    public const string RoleDropdown = "combo box";
+    public const string RoleEdit = "edit";
+    public const string RoleCheckbox = "check box";
+    public const string RoleScrollbar = "scroll bar";
+    public const string Checked = "checked";
+    public const string NotChecked = "not checked";
+    public const string Unavailable = "unavailable";
+    public const string Previous = "previous";
+    public const string Next = "next";
+    public const string Expanded = "expanded";
+    public const string Collapsed = "collapsed";
+    public const string Wearing = "wearing";
+
+    // Tracks
+    public const string NotFinished = "not finished";
+    public const string BestTime = "best {0}";
+    public const string VehicleClasses = "classes {0}";
+    public const string VehicleClass = "class {0}";
+    public const string Minute = "minute";
+    public const string Minutes = "minutes";
+    public const string Second = "second";
+    public const string Seconds = "seconds";
+
+    // Screens
+    public const string Paused = "Paused";
+    public const string TrackFinished = "Track finished";
+    public const string SettingsMenu = "Settings";
+    public const string Leaderboards = "Leaderboards";
+    public const string Workshop = "Steam Workshop";
+    public const string RewardsUnlocked = "rewards unlocked {0}";
+    public const string Loading = "Loading {0}";
+    public const string Credits = "Credits";
+    public const string CreditsHint = "Page Down reads the credits line by line. Enter closes them.";
+    public const string PauseMenuButton = "Menu";
+    public const string Finish = "Finish!";
+    public const string YourTime = "time {0}";
+
+    // Control mapper
+    public const string ColumnKeyboard = "keyboard";
+    public const string ColumnMouse = "mouse";
+    public const string ColumnController = "controller";
+    public const string NotBound = "not assigned";
+
+    // Review keys
+    public const string NothingToRead = "nothing to read";
+    public const string End = "end";
+
+    // Dumps
+    public const string UiDumpWritten = "screen written to screen.txt";
+    public const string InputDumpWritten = "bindings written to rewired.txt";
+
+    // Settings menu
+    public const string SettingsTitle = "Guts and Glory Access settings";
+    public const string SettingsClosed = "settings closed";
+    public const string On = "on";
+    public const string Off = "off";
+    public const string OptDescriptions = "Descriptions";
+    public const string OptDescriptionsHelp = "Read track descriptions, track group descriptions, notes under settings and the loading screen's description after the item.";
+    public const string OptPositions = "Positions";
+    public const string OptPositionsHelp = "Say where an item is in its list, such as 3 of 7.";
+    public const string OptRace = "Race announcements";
+    public const string OptRaceHelp = "Say ready, go, the finish, and how to respawn after a crash.";
+    public const string OptRescue = "Select on empty screens";
+    public const string OptRescueHelp = "When a screen opens with nothing selected, select its first control so the arrow keys work.";
+    public const string OptDebug = "Verbose logging";
+    public const string OptDebugHelp = "Write extra detail to the MelonLoader log, for fixing problems.";
+}
+
+/// <summary>Spoken names for objects that have no text of their own, by object name.</summary>
+internal static class Names
+{
+    private static readonly Dictionary<string, string> _known = new Dictionary<string, string>
+    {
+        // Main menu
+        { "G&G Logo background glow", "Guts and Glory logo" },
+        { "Back to Main Menu Btn", "Back" },
+        { "Back to Track Groups Btn", "Back to track groups" },
+        { "Refresh_Btn_Animated", "Refresh community tracks" },
+        { "Workshop_overlay_btn", "Open the Steam Workshop" },
+        // Settings tab row
+        { "General", "General" },
+        { "Visual", "Graphics" },
+        { "Audio", "Audio" },
+        { "Controls", "Controls" },
+        { "Save", "Save and close" },
+        { "Exit", "Close" },
+        { "ApplyResolution", "Apply resolution" },
+        // Vehicle menu
+        { "Change Track", "Change track" },
+        { "RewardBtn_back", "Previous rewards" },
+        { "RewardBtn_forward", "Next rewards" },
+        // Pause menu
+        { "Screenshot", "Take screenshot" },
+        // Workshop browser, leaderboards, popups
+        { "ButtonSearch", "Search" },
+        { "ButtonPrevious", "Previous page" },
+        { "ButtonNext", "Next page" },
+        { "CloseMenu", "Close" },
+        { "CloseButton", "Close" },
+        { "closeBtn", "Close" },
+    };
+
+    private static readonly Dictionary<string, string> _screens = new Dictionary<string, string>
+    {
+        { "Primary Menu", "Main menu" },
+        { "Play Menu", "Play" },
+        { "Community Track Menu", "Community tracks" },
+        { "SteamWorkshopItemBrowser", "Steam Workshop" },
+    };
+
+    private static readonly Dictionary<string, string> _vehicles = new Dictionary<string, string>
+    {
+        { "Bicycle", "bicycle" },
+        { "ATV", "ATV" },
+        { "Car", "car" },
+        { "Lawnchair", "lawn chair" },
+        { "BikeAndWagon", "bike and wagon" },
+        { "Motorcycle", "motorcycle" },
+        { "Truck", "truck" },
+        { "HoverBoard", "hoverboard" },
+    };
+
+    /// <summary>A name only for objects whose own text is missing or misleading; else null.</summary>
+    public static string Known(string objectName)
+    {
+        string s;
+        return _known.TryGetValue(Base(objectName), out s) ? s : null;
+    }
+
+    /// <summary>A spoken name for any object: the known name, else the object name made readable.</summary>
+    public static string For(string objectName) { return Known(objectName) ?? TextClean.FromObjectName(objectName); }
+
+    public static string Screen(string objectName)
+    {
+        string s;
+        return _screens.TryGetValue(objectName, out s) ? s : null;
+    }
+
+    public static string Vehicle(string objectName)
+    {
+        string s;
+        return _vehicles.TryGetValue(Base(objectName), out s) ? s : TextClean.FromObjectName(objectName);
+    }
+
+    private static string Base(string n)
+    {
+        if (n == null) return "";
+        var i = n.IndexOf(" (");
+        return i > 0 ? n.Substring(0, i) : n;
+    }
+}
