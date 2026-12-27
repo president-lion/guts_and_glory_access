@@ -8,7 +8,7 @@
 | Engine | Unity 5.6.3f1, Mono, 32-bit (x86) |
 | app.info | `HakJak Productions LLC` / `Guts and Glory` |
 | Code | `Guts and Glory_Data\Managed\Assembly-CSharp.dll`, not obfuscated. Decompile with `ilspycmd -p -o research\decomp` |
-| Loader | MelonLoader 0.5.7 x86 (newest that boots on old Unity Mono, per Setsuna), installed as `version.dll` |
+| Loader | MelonLoader 0.7.1 x86 (newest that boots here, see below), installed as `version.dll`; references from `MelonLoader\net35` |
 | Speech | Prism x86 (`src\prism\build-x86\prism.dll`, built for Setsuna), deployed to `UserLibs` |
 | Input | Rewired (`Rewired_Core.dll`), `RewiredEventSystem` with `RewiredStandaloneInputModule` in every scene |
 | UI | uGUI `Text` only (no TextMeshPro on screen), I2 Localization |
@@ -19,6 +19,30 @@ Offline research tools in `research\tools` (run with `research\venv`, UnityPy pl
 - `uitree.py <Data> levelN` dumps a scene's UI hierarchy with texts, buttons, navigation modes and onClick targets (`research\ui\*.txt`).
   UnityPy's PPtr resolution fails for MonoScript pointers here; the script reads the m_Script PPtr from the raw bytes (offset 16).
 - `rewired.py <Data> level1` dumps the Rewired InputManager (`research\rewired_raw.json`, summary `research\rewired_keys.txt`).
+
+## MelonLoader version: 0.7.1 is the newest that boots
+
+Tested 2026-12-26 with `tools/try_ml.sh <tag>` (swaps the build in, boots windowed 45 s, prints the log, closes the game). Logs in `tools/ml_logs`, crash folders in `research/ml_crashes`.
+
+| Version | Result |
+|---|---|
+| 0.7.5 | Proxy is `winhttp.dll`; the game exits at once, no Unity or MelonLoader log. |
+| 0.7.4 | `winhttp.dll`; game runs, `[MelonLoader.Bootstrap] Unable to find UnityPlayer library to apply plthook` (Unity 5.6 has no UnityPlayer.dll). |
+| 0.7.3 | Starts, then `Failed to initialize MelonLoader`: TypeInitializationException in `MelonPreferences` (Tomlet on old Mono, as in Setsuna); the game then segfaults. |
+| 0.7.2 | Game runs, MelonLoader never writes a log. |
+| **0.7.1** | **Boots, loads `Mods\GutsAndGloryAccess.dll`, hooks bind, NVDA found, scenes followed.** |
+| 0.7.0 | Segfaults right after "Loading .NET Standard 2.0 overrides". |
+
+0.7.1 hooks `SceneManager.Internal_ActiveSceneChanged`, so OnSceneWasLoaded works here; the mod still polls the scene name.
+Paths: `MelonLoader.Utils.MelonEnvironment.UserDataDirectory` / `UserLibsDirectory`.
+
+## Background input
+
+The game keeps running without focus and Rewired keeps reading the keyboard: in the first boot test, arrow keys pressed in
+another window walked the main menu and cycled the quality preset (Unity saved `UnityGraphicsQuality`). FocusGuard switches
+off every keyboard and mouse ControllerMap while unfocused and restores exactly those. The boot tests' registry key
+(`HKCU\Software\HakJak Productions LLC\Guts and Glory`) was exported to `research/ml_crashes/prefs_after_tests.reg` and deleted,
+since the game had never been run before them.
 
 ## Scenes
 
@@ -68,10 +92,12 @@ Not covered: the level editor (`__LevelEditor`, Multiplatform Runtime Level Edit
 
 ## Mod layout
 
-`Mod.OnUpdate`: Hotkeys (and the Ctrl+M menu) -> FocusRescue -> ScreenWatch -> MenuReader, each in its own try/catch with `Log.Once`.
+`Mod.OnUpdate`: FocusGuard -> Hotkeys (and the Ctrl+M menu) -> FocusRescue -> ScreenWatch -> MenuReader, each in its own try/catch with `Log.Once`.
 Scene changes are polled (`SceneManager.GetActiveScene().name`), not taken from OnSceneWasLoaded.
 Logs in `UserData\GutsAndGloryAccess`: speech.log, menu.log (every item read with its object path, value changes, popups, focus rescues), unhandled.log, freeze.log; previous session as `.old`.
 
 ## Status
 
-2026-12-26: menus pass built and deployed. Not yet run in game: MelonLoader 0.5.7 has not been booted on this game.
+2026-12-26: menus pass built and deployed. Boot test with 0.7.1 (no player): loaded line spoken, main menu and settings read
+correctly from menu.log (main menu items with positions, settings tabs, rows with previous/next and values, value changes).
+Since then: FocusGuard, settings title only "Settings" (tab buttons say "tab"). Not yet played by the user.

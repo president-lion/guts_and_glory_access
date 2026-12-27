@@ -18,7 +18,7 @@ public sealed class Mod : MelonMod
         Log.Init(LoggerInstance);
         Settings.Init();
         FreezeWatch.Start(Log.Dir);
-        Speech.Preload(MelonUtils.UserLibsDirectory);
+        Speech.Preload(MelonLoader.Utils.MelonEnvironment.UserLibsDirectory);
         Speech.Init(Settings.Backend);
         Patches.Apply(new HarmonyLib.Harmony("GutsAndGloryAccess"));
         Speech.Say(Strings.Loaded);
@@ -29,7 +29,7 @@ public sealed class Mod : MelonMod
         try { Watched(); }
         catch (Exception ex) { Log.Once("FreezeWatch", ex); }
 
-        // OnSceneWasLoaded is not trusted on old Unity (it never fired on Unity 5.2 in Setsuna): poll too.
+        // Scene changes are polled: simple, and independent of MelonLoader's scene hooks on old Unity.
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         if (scene != _scene) { _scene = scene; SceneChanged(scene); }
 
@@ -38,6 +38,9 @@ public sealed class Mod : MelonMod
             _nextHeartbeat = Time.unscaledTime + 3f;
             try { Heartbeat(); } catch (Exception ex) { Log.Once("Heartbeat", ex); }
         }
+
+        try { FreezeWatch.At("FocusGuard"); FocusGuard.Tick(); }
+        catch (Exception ex) { Log.Once("FocusGuard", ex); }
 
         try { FreezeWatch.At("Hotkeys"); Hotkeys.Tick(); }
         catch (Exception ex) { Log.Once("Hotkeys", ex); }

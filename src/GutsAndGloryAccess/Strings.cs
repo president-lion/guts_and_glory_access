@@ -17,6 +17,7 @@ internal static class Strings
     public const string RoleEdit = "edit";
     public const string RoleCheckbox = "check box";
     public const string RoleScrollbar = "scroll bar";
+    public const string RoleTab = "tab";
     public const string Checked = "checked";
     public const string NotChecked = "not checked";
     public const string Unavailable = "unavailable";
@@ -140,6 +141,11 @@ internal static class Names
     {
         string s;
         return _known.TryGetValue(Base(objectName), out s) ? s : null;
+    }
+
+    public static bool IsSettingsTab(string objectName)
+    {
+        return objectName == "General" || objectName == "Visual" || objectName == "Audio" || objectName == "Controls";
     }
 
     /// <summary>A spoken name for any object: the known name, else the object name made readable.</summary>

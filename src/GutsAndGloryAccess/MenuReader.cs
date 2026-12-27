@@ -113,6 +113,11 @@ internal static class MenuReader
             it.Tip = Strings.CreditsHint;
         }
         else if (Vehicle(it, sel)) { }
+        else if (t.parent != null && t.parent.name == "Background" && UiText.Under(t, "TopMenu") && Names.IsSettingsTab(t.name))
+        {
+            it.Label = Names.For(t.name);
+            it.Role = Strings.RoleTab;
+        }
         else if (sel.GetComponent<Slider>() is { } slider)
         {
             it.Label = TextClean.Clean(LabelNear(t));
@@ -393,16 +398,7 @@ internal static class MenuReader
         return Names.For(popup.name);
     }
 
-    /// <summary>"Settings" on the tab row, "Settings, audio" inside a tab.</summary>
-    private static string SettingsTitle(Transform sel)
-    {
-        for (var a = sel; a != null; a = a.parent)
-        {
-            if (a.name == "TopMenu") return Strings.SettingsMenu;
-            if (a.parent != null && a.parent.name == "Content" && a.parent.parent != null && a.parent.parent.name == "Options")
-                return Strings.SettingsMenu + ", " + Names.For(a.name);
-            if (a.name == "ControlMapper") return Strings.SettingsMenu + ", " + Names.For("Controls");
-        }
-        return Strings.SettingsMenu;
-    }
+    /// <summary>The settings menu is one screen: the tab names are spoken by the tab buttons
+    /// themselves, so moving between the tab row and a tab's rows does not repeat a title.</summary>
+    private static string SettingsTitle(Transform sel) { return Strings.SettingsMenu; }
 }

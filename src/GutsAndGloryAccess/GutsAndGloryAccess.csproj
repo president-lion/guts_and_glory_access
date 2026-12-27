@@ -23,9 +23,9 @@
 
   <!-- Private=false: the game and the loader supply these, we must not ship copies. -->
   <ItemGroup>
-    <!-- MelonLoader 0.5.7 x86: the newest release that boots on old Unity Mono (Setsuna FINDINGS). -->
-    <Reference Include="$(MLDir)\MelonLoader.dll" Private="false" />
-    <Reference Include="$(MLDir)\0Harmony.dll" Private="false" />
+    <!-- MelonLoader 0.7.1 x86: the newest release that boots on this game (FINDINGS.md, boot tests 2026-12-26). -->
+    <Reference Include="$(MLDir)\net35\MelonLoader.dll" Private="false" />
+    <Reference Include="$(MLDir)\net35\0Harmony.dll" Private="false" />
     <Reference Include="$(Managed)\Assembly-CSharp.dll" Private="false" />
     <Reference Include="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false" />
     <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />

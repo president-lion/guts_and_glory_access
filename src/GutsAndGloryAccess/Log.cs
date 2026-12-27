@@ -22,7 +22,7 @@ internal static class Log
     public static void Init(MelonLogger.Instance logger)
     {
         _ml = logger;
-        Dir = Path.Combine(MelonUtils.UserDataDirectory, "GutsAndGloryAccess");
+        Dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "GutsAndGloryAccess");
         Directory.CreateDirectory(Dir);
         foreach (var name in new[] { "speech.log", "menu.log", "unhandled.log" })
         {
