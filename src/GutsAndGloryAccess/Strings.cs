@@ -52,6 +52,43 @@ internal static class Strings
     public const string Finish = "Finish!";
     public const string YourTime = "time {0}";
 
+    // Race
+    public static readonly string[] Directions =
+        { "ahead", "ahead right", "right", "behind right", "behind", "behind left", "left", "ahead left" };
+    public const string Close = "close";
+    public const string Metres = "{0} metres";
+    public const string OneMetre = "1 metre";
+    public const string Above = "{0} above";
+    public const string Below = "{0} below";
+    public const string CheckpointOf = "checkpoint {0} of {1}";
+    public const string FinishLine = "finish line";
+    public const string SavePoint = "save point";
+    public const string Saved = "saved";
+    public const string NextIs = "next: {0}";
+    public const string NoCheckpoint = "no checkpoint ahead";
+    public const string NotRacing = "not driving";
+    public const string TrackStart = "{0} checkpoints";
+    public const string TrackStartOne = "finish line only";
+    public const string RespawnedAt = "respawned at checkpoint {0}";
+    public const string Crashed = "Crashed.";
+    public const string Ejected = "Ejected.";
+    public const string TimeIs = "time {0}";
+    public const string Speed = "{0} {1}";
+    public const string MilesPerHour = "miles per hour";
+    public const string KilometresPerHour = "kilometres per hour";
+    public const string Boost = "boost {0} percent";
+    public const string OnGround = "on the ground";
+    public const string InAir = "in the air";
+    public const string UpsideDown = "upside down";
+    public const string Level = "level";
+    public const string NoseUp = "nose up {0}";
+    public const string NoseDown = "nose down {0}";
+    public const string RolledLeft = "rolled left {0}";
+    public const string RolledRight = "rolled right {0}";
+    public const string Degrees = "{0} degrees";
+    public const string RiderOff = "rider off";
+    public const string Sign = "Sign: {0}";
+
     // Control mapper
     public const string ColumnKeyboard = "keyboard";
     public const string ColumnMouse = "mouse";
@@ -76,7 +113,13 @@ internal static class Strings
     public const string OptPositions = "Positions";
     public const string OptPositionsHelp = "Say where an item is in its list, such as 3 of 7.";
     public const string OptRace = "Race announcements";
-    public const string OptRaceHelp = "Say ready, go, the finish, and how to respawn after a crash.";
+    public const string OptRaceHelp = "Say the track at the start, ready, go, crashes and respawns, and the finish.";
+    public const string OptCheckpoints = "Checkpoint announcements";
+    public const string OptCheckpointsHelp = "When you pass a checkpoint, say its number, whether it saved, and where the next one is.";
+    public const string OptStunts = "Stunt names";
+    public const string OptStuntsHelp = "Say each stunt the game shows, such as a flip or a wheelie.";
+    public const string OptSigns = "Signs";
+    public const string OptSignsHelp = "Read the tutorial signs beside the track when you come near one.";
     public const string OptRescue = "Select on empty screens";
     public const string OptRescueHelp = "When a screen opens with nothing selected, select its first control so the arrow keys work.";
     public const string OptDebug = "Verbose logging";

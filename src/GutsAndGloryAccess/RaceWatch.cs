@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GutsAndGloryAccess;
+
+/// <summary>
+/// Speech during a race (decompiled Checkpoint, VehicleMenu, RiderDismount, StuntDetect):
+/// - Only the next checkpoint is active; touching it activates checkpointNumber + 1. The finish
+///   point is renumbered to the checkpoint count, so "k of N" counts the finish as N.
+/// - Respawn (V) and restart (N) reload the scene; VehicleMenu.lastCheckpointNumber survives and
+///   says where the vehicle came back.
+/// - A crash is RiderDismount.riderIsDismounted; GGPauseMenu then shows the respawn hint, which
+///   ScreenWatch reads after the "Crashed" said here (this runs first each frame).
+/// - Stunts: StuntDetect.stuntString grows while the stunt lasts ("Jump: 12 m"); it is spoken once
+///   when it ends, and only if StuntDetect.score went up, so bumps are not read.
+/// - Signs: world-space canvases with text (the tutorial panels), read once per track when the
+///   vehicle comes within 20 m.
+/// Keys in a race: Home where is the next checkpoint, T time and progress, G speed and boost,
+/// Y the vehicle's attitude.
+/// </summary>
+internal static class RaceWatch
+{
+    private sealed class Cp
+    {
+        public Checkpoint C;
+        public int Number;
+        public bool Finish;
+        public bool Save;
+    }
+
+    private sealed class SignInfo
+    {
+        public string Key;
+        public string Text;
+        public Transform T;
+    }
+
+    private const float SignRange = 20f;
+
+    private static VehicleMenu _vm;
+    private static float _nextVmSearch;
+    private static bool _spawned;
+    private static float _spawnTime;
+    private static bool _introDone;
+    private static readonly List<Cp> _cps = new List<Cp>();
+    private static int _total;
+    private static int _nextNumber;
+    private static float _nextPoll;
+    private static bool _dismounted;
+    private static float _ejectPressed = -10f;
+    private static StuntDetect _stunter;
+    private static string _stunt = "";
+    private static float _stuntStartScore;
+    private static readonly List<SignInfo> _signs = new List<SignInfo>();
+    private static readonly HashSet<string> _signsRead = new HashSet<string>();
+    private static string _signTrack = "";
+
+    public static void OnSceneLoaded()
+    {
+        _vm = null;
+        _nextVmSearch = 0;
+        _spawned = false;
+        _introDone = false;
+        _cps.Clear();
+        _signs.Clear();
+        _total = 0;
+        _nextNumber = 0;
+        _dismounted = false;
+        _stunter = null;
+        _stunt = "";
+    }
+
+    public static void Tick()
+    {
+        var now = Time.unscaledTime;
+        if (Input.GetKeyDown(KeyCode.Z)) _ejectPressed = now;
+
+        if (_vm == null)
+        {
+            if (now < _nextVmSearch) return;
+            _nextVmSearch = now + 1f;
+            _vm = UnityEngine.Object.FindObjectOfType<VehicleMenu>();
+            if (_vm == null) return;
+        }
+
+        if (!VehicleMenu.playerIsSpawned || _vm.newVehicle == null)
+        {
+            _spawned = false;
+            return;
+        }
+        if (!_spawned)
+        {
+            _spawned = true;
+            _spawnTime = now;
+            _introDone = false;
+            _dismounted = RiderDismount.riderIsDismounted;
+            _stunter = _vm.newVehicle.GetComponent<StuntDetect>();
+            _stunt = "";
+        }
+
+        // The finish point is renumbered 0.11 s after the scene starts, and at the start "Ready? Go!"
+        // takes a second; a respawn has no countdown.
+        var introDelay = VehicleMenu.lastCheckpointNumber > 0 ? 0.4f : 1.2f;
+        if (!_introDone && now - _spawnTime >= introDelay)
+        {
+            _introDone = true;
+            Collect();
+            CollectSigns();
+            _nextNumber = Next() != null ? Next().Number : 0;
+            Intro();
+        }
+        if (!_introDone) return;
+
+        if (now >= _nextPoll)
+        {
+            _nextPoll = now + 0.1f;
+            Progress();
+        }
+        Crash(now);
+        Stunts();
+        Signs();
+    }
+
+    // ---- checkpoints ---------------------------------------------------------------------
+
+    private static void Collect()
+    {
+        _cps.Clear();
+        var scene = _vm.gameObject.scene;
+        foreach (var c in Resources.FindObjectsOfTypeAll<Checkpoint>())
+        {
+            if (c == null || c.gameObject.scene != scene) continue;
+            var t = Traverse.Create(c);
+            _cps.Add(new Cp
+            {
+                C = c,
+                Number = c.checkpointNumber,
+                Finish = t.Field("m_isFinishPoint").GetValue<bool>(),
+                Save = c.m_isSaveCheckPoint
+            });
+        }
+        _total = _cps.Count;
+        foreach (var cp in _cps) if (cp.Number > _total) _total = cp.Number;
+        Log.Debug("race",  + _cps.Count + " checkpoints, total " + _total + ", last saved " + VehicleMenu.lastCheckpointNumber);
+    }
+
+    /// <summary>The active checkpoint with the lowest number.</summary>
+    private static Cp Next()
+    {
+        Cp best = null;
+        foreach (var cp in _cps)
+        {
+            if (cp.C == null || !cp.C.gameObject.activeInHierarchy) continue;
+            cp.Number = cp.C.checkpointNumber;
+            if (best == null || cp.Number < best.Number) best = cp;
+        }
+        return best;
+    }
+
+    private static Vector3 PositionOf(Cp cp)
+    {
+        var col = cp.C.GetComponent<Collider>();
+        if (col != null && col.enabled) return col.bounds.center;
+        return cp.C.transform.position;
+    }
+
+    private static string WhereIs(Cp cp)
+    {
+        var car = _vm.newVehicle.transform;
+        var to = PositionOf(cp) - car.position;
+        var flat = new Vector3(to.x, 0f, to.z);
+        var fwd = new Vector3(car.forward.x, 0f, car.forward.z);
+        if (fwd.sqrMagnitude < 0.0001f) fwd = new Vector3(car.up.x, 0f, car.up.z);
+        var angle = Vector3.Angle(fwd, flat);
+        if (Vector3.Cross(fwd, flat).y < 0) angle = -angle;
+        return RaceFormat.Where(flat.magnitude, angle, to.y);
+    }
+
+    private static string Name(Cp cp) { return RaceFormat.Checkpoint(cp.Number, _total, cp.Finish); }
+
+    private static void Intro()
+    {
+        if (!Settings.RaceAnnouncements) return;
+        var parts = new List<string>();
+        if (VehicleMenu.lastCheckpointNumber > 0)
+            parts.Add(string.Format(Strings.RespawnedAt, VehicleMenu.lastCheckpointNumber));
+        else if (_total > 1)
+            parts.Add(string.Format(Strings.TrackStart, _total));
+        else if (_total == 1)
+            parts.Add(Strings.TrackStartOne);
+        var next = Next();
+        if (next != null) parts.Add(string.Format(Strings.NextIs, Name(next) + ", " + WhereIs(next)));
+        Speech.Say(TextClean.Join(parts), false);
+    }
+
+    private static void Progress()
+    {
+        var next = Next();
+        if (next == null || next.Number <= _nextNumber) return;
+        var passed = _cps.Find(c => c.Number == _nextNumber);
+        _nextNumber = next.Number;
+        if (!Settings.Checkpoints || passed == null) return;
+        var parts = new List<string> { Name(passed) };
+        if (passed.Save) parts.Add(Strings.Saved);
+        parts.Add(string.Format(Strings.NextIs, (next.Finish ? Strings.FinishLine + ", " : "") + WhereIs(next)));
+        Speech.Say(TextClean.Join(parts));
+    }
+
+    // ---- crash, stunts, signs ------------------------------------------------------------
+
+    private static void Crash(float now)
+    {
+        var off = RiderDismount.riderIsDismounted;
+        if (off && !_dismounted && !Checkpoint.finishLineReached && Settings.RaceAnnouncements)
+            Speech.Say(now - _ejectPressed < 1.5f ? Strings.Ejected : Strings.Crashed);
+        _dismounted = off;
+    }
+
+    private static void Stunts()
+    {
+        if (_stunter == null) return;
+        var s = _stunter.stuntString ?? "";
+        if (s.Length > 0 && _stunt.Length == 0) _stuntStartScore = _stunter.score;
+        if (s.Length == 0 && _stunt.Length > 0)
+        {
+            if (Settings.Stunts && _stunter.score > _stuntStartScore && !RiderDismount.riderIsDismounted)
+                Speech.Say(TextClean.Clean(_stunt), false);
+        }
+        _stunt = s;
+    }
+
+    private static void CollectSigns()
+    {
+        var track = _vm.gameObject.scene.name;
+        if (track != _signTrack) { _signTrack = track; _signsRead.Clear(); }
+        _signs.Clear();
+        foreach (var canvas in UnityEngine.Object.FindObjectsOfType<Canvas>())
+        {
+            if (canvas == null || canvas.renderMode != RenderMode.WorldSpace || !canvas.isRootCanvas) continue;
+            if (canvas.GetComponentInParent<Checkpoint>() != null || canvas.transform.root.GetComponentInChildren<Checkpoint>(true) != null) continue;
+            var texts = new List<string>();
+            foreach (var t in canvas.GetComponentsInChildren<Text>(false)) texts.Add(t.text);
+            var text = TextClean.Clean(TextClean.Join(texts));
+            if (TextClean.Blank(text)) continue;
+            var p = canvas.transform.position;
+            _signs.Add(new SignInfo
+            {
+                Key = canvas.transform.root.name + "@" + Mathf.RoundToInt(p.x) + "," + Mathf.RoundToInt(p.z),
+                Text = text,
+                T = canvas.transform
+            });
+        }
+        Log.Debug("race",  + _signs.Count + " signs");
+    }
+
+    private static void Signs()
+    {
+        if (!Settings.Signs || _signs.Count == 0) return;
+        var car = _vm.newVehicle.transform.position;
+        foreach (var s in _signs)
+        {
+            if (s.T == null || !s.T.gameObject.activeInHierarchy || _signsRead.Contains(s.Key)) continue;
+            var d = s.T.position - car;
+            d.y = 0;
+            if (d.magnitude > SignRange) continue;
+            _signsRead.Add(s.Key);
+            Speech.Say(string.Format(Strings.Sign, s.Text), false);
+        }
+    }
+
+    // ---- keys ----------------------------------------------------------------------------
+
+    private static bool Ready()
+    {
+        if (_vm != null && _introDone && _vm.newVehicle != null) return true;
+        Speech.Say(Strings.NotRacing);
+        return false;
+    }
+
+    /// <summary>Home: the next checkpoint's number, distance, direction and height.</summary>
+    public static void SayWhere()
+    {
+        if (!Ready()) return;
+        var next = Next();
+        if (next == null) { Speech.Say(Strings.NoCheckpoint); return; }
+        var parts = new List<string> { Name(next) };
+        if (next.Save) parts.Add(Strings.SavePoint);
+        parts.Add(WhereIs(next));
+        Speech.Say(TextClean.Join(parts));
+    }
+
+    /// <summary>T: race time, next checkpoint of the total, best time.</summary>
+    public static void SayTime()
+    {
+        if (!Ready()) return;
+        var parts = new List<string>();
+        var time = _vm.timerText != null ? _vm.timerText.text : "";
+        if (!TextClean.Blank(time)) parts.Add(string.Format(Strings.TimeIs, TextClean.SpeakTime(time)));
+        var next = Next();
+        if (next != null) parts.Add(string.Format(Strings.NextIs, Name(next)));
+        var best = _vm.fastestTimeText != null ? _vm.fastestTimeText.text : "";
+        if (!TextClean.Blank(best) && !TextClean.IsZeroTime(best)) parts.Add(string.Format(Strings.BestTime, TextClean.SpeakTime(best)));
+        Speech.Say(TextClean.Join(parts));
+    }
+
+    /// <summary>G: speed, boost, and the gear when the HUD shows one.</summary>
+    public static void SaySpeed()
+    {
+        if (!Ready()) return;
+        var parts = new List<string>();
+        if (_vm.speedText != null) parts.Add(RaceFormat.Speed(_vm.speedText.text));
+        if (_vm.boostMeter != null) parts.Add(RaceFormat.Percent(_vm.boostMeter.value));
+        if (_vm.gearText != null && _vm.gearText.isActiveAndEnabled) parts.Add(TextClean.Clean(_vm.gearText.text));
+        Speech.Say(TextClean.Join(parts));
+    }
+
+    /// <summary>Y: on the ground or in the air, upside down, pitch and roll.</summary>
+    public static void SayAttitude()
+    {
+        if (!Ready()) return;
+        var car = _vm.newVehicle.transform;
+        var vp = _vm.newVehicle.GetComponent<VehicleParent>();
+        var grounded = vp != null && vp.groundedWheels > 0;
+        var pitch = Mathf.Asin(Mathf.Clamp(car.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+        var roll = -Mathf.Asin(Mathf.Clamp(car.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+        var text = RaceFormat.Attitude(grounded, car.up.y < 0f, pitch, roll);
+        if (RiderDismount.riderIsDismounted) text = Strings.RiderOff + ", " + text;
+        Speech.Say(text);
+    }
+}

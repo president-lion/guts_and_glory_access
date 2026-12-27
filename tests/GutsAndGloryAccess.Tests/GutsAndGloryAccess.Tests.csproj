@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\GutsAndGloryAccess\RepeatFilter.cs" Link="Linked\RepeatFilter.cs" />
     <Compile Include="..\..\src\GutsAndGloryAccess\Strings.cs" Link="Linked\Strings.cs" />
     <Compile Include="..\..\src\GutsAndGloryAccess\MenuFormat.cs" Link="Linked\MenuFormat.cs" />
+    <Compile Include="..\..\src\GutsAndGloryAccess\RaceFormat.cs" Link="Linked\RaceFormat.cs" />
   </ItemGroup>
 
   <ItemGroup>

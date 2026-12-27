@@ -10,6 +10,10 @@ namespace GutsAndGloryAccess;
 /// W A S D, Q E R F X Z C V N, Left Shift, Enter, Backspace and Escape, and Ctrl+Alt+D.
 /// SRDebugger owns Ctrl+Shift+F1 to F4. F12 belongs to NVDA and is never bound.
 ///   F3                   repeat the last line
+///   Home                 in a race: where the next checkpoint is
+///   T                    in a race: time, next checkpoint of the total, best time
+///   G                    in a race: speed, boost, gear
+///   Y                    in a race: on the ground or in the air, upside down, pitch and roll
 ///   PageUp / PageDown    in menus: read the screen's text line by line (Review)
 ///   Home                 in menus: the screen's first line
 ///   Ctrl+M               the mod's settings
@@ -28,6 +32,14 @@ internal static class Hotkeys
         if (Settings.Open) { Settings.Tick(); return; }
 
         if (!ctrl && !shift && !alt && Input.GetKeyDown(KeyCode.F3)) Speech.Repeat();
+
+        if (InRace() && !ctrl && !alt && !shift)
+        {
+            if (Input.GetKeyDown(KeyCode.Home)) RaceWatch.SayWhere();
+            if (Input.GetKeyDown(KeyCode.T)) RaceWatch.SayTime();
+            if (Input.GetKeyDown(KeyCode.G)) RaceWatch.SaySpeed();
+            if (Input.GetKeyDown(KeyCode.Y)) RaceWatch.SayAttitude();
+        }
 
         if (!InRace() && !TypingInGame())
         {

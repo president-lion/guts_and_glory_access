@@ -23,7 +23,7 @@ internal static class Settings
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _rescue, _debug;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _rescue, _debug;
     private static MelonPreferences_Entry<string> _backend;
 
     /// <summary>Track and track group descriptions, setting notes, and hints after an item.</summary>
@@ -32,6 +32,12 @@ internal static class Settings
     public static bool Positions { get { return Get(_positions); } }
     /// <summary>Ready, go, finish, and the respawn hint.</summary>
     public static bool RaceAnnouncements { get { return Get(_race); } }
+    /// <summary>Checkpoint number, save, and the next checkpoint's direction when one is passed.</summary>
+    public static bool Checkpoints { get { return Get(_checkpoints); } }
+    /// <summary>Stunt names as the game shows them.</summary>
+    public static bool Stunts { get { return Get(_stunts); } }
+    /// <summary>Tutorial signs read when the vehicle comes near.</summary>
+    public static bool Signs { get { return Get(_signs); } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
     public static bool FocusRescue { get { return Get(_rescue); } }
     public static bool DebugLog { get { return _debug != null && _debug.Value; } }
@@ -44,6 +50,9 @@ internal static class Settings
         _descriptions = Add("Descriptions", true, Strings.OptDescriptions, Strings.OptDescriptionsHelp);
         _positions = Add("Positions", true, Strings.OptPositions, Strings.OptPositionsHelp);
         _race = Add("RaceAnnouncements", true, Strings.OptRace, Strings.OptRaceHelp);
+        _checkpoints = Add("Checkpoints", true, Strings.OptCheckpoints, Strings.OptCheckpointsHelp);
+        _stunts = Add("Stunts", true, Strings.OptStunts, Strings.OptStuntsHelp);
+        _signs = Add("Signs", true, Strings.OptSigns, Strings.OptSignsHelp);
         _rescue = Add("FocusRescue", true, Strings.OptRescue, Strings.OptRescueHelp);
         _debug = Add("DebugLog", true, Strings.OptDebug, Strings.OptDebugHelp);
     }
