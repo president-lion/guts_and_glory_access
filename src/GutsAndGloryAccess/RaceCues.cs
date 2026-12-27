@@ -163,7 +163,9 @@ internal static class RaceCues
     public static void OnSceneLoaded() { StopAll(); _finished = false; }
 
     /// <summary>Per frame from RaceWatch while a vehicle is spawned. next: null when there is none.</summary>
-    public static void Tick(bool active, Transform car, bool grounded, Vector3? next, bool save, bool finish)
+    /// <param name="next">The next checkpoint (the beacon's speed follows its distance).</param>
+    /// <param name="aim">Where the beacon sounds from: on the line through the gates (RaceWatch.AimFor).</param>
+    public static void Tick(bool active, Transform car, bool grounded, Vector3? next, Vector3? aim, bool save, bool finish)
     {
         EnsureLoaded();
         var now = Time.unscaledTime;
@@ -179,7 +181,7 @@ internal static class RaceCues
         if (!active || Master <= 0f) { StopAll(); return; }
         Terrain.Tick();
 
-        Beacon(now, car, next, save, finish);
+        Beacon(now, car, next, aim ?? next, save, finish);
         Edges(now);
         Drop(now);
         Obstacle(now);
@@ -189,18 +191,30 @@ internal static class RaceCues
 
     private static float Pan(float bearing) { return Mathf.Sin(bearing * Mathf.Deg2Rad); }
 
-    private static void Beacon(float now, Transform car, Vector3? next, bool save, bool finish)
+    /// <summary>
+    /// Panned harder than the other cues near the centre (square root of the angle) so a few degrees
+    /// off the line can be heard: lining up for a 2.5 m doorway needs that.
+    /// </summary>
+    private static float BeaconPan(float angle)
     {
-        if (_beacon.Cue == null || next == null || !Settings.Beacon) { _beacon.Stop(); return; }
-        var to = next.Value - car.position;
+        var a = Mathf.Clamp(angle, -90f, 90f) / 90f;
+        if (Mathf.Abs(angle) > 90f) a = Mathf.Sign(angle) * (180f - Mathf.Abs(angle)) / 90f;
+        return Mathf.Sign(a) * Mathf.Sqrt(Mathf.Abs(a));
+    }
+
+    private static void Beacon(float now, Transform car, Vector3? next, Vector3? aim, bool save, bool finish)
+    {
+        if (_beacon.Cue == null || next == null || aim == null || !Settings.Beacon) { _beacon.Stop(); return; }
+        var to = aim.Value - car.position;
         var flat = new Vector3(to.x, 0f, to.z);
+        var toNext = next.Value - car.position;
         var fwd = new Vector3(car.forward.x, 0f, car.forward.z);
         var angle = fwd.sqrMagnitude < 0.0001f ? 0f : Vector3.Angle(fwd, flat);
         if (fwd.sqrMagnitude >= 0.0001f && Vector3.Cross(fwd, flat).y < 0) angle = -angle;
-        var dist = flat.magnitude;
+        var dist = new Vector3(toNext.x, 0f, toNext.z).magnitude;
         var near = Mathf.Clamp01(1f - dist / Range);
         var behind = Mathf.Abs(angle) > 112.5f;
-        _beacon.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, Pan(angle));
+        _beacon.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, BeaconPan(angle));
 
         if (now < _beacon.Next) return;
         var interval = 0.12f + 0.6f * Mathf.Clamp01(dist / Range);

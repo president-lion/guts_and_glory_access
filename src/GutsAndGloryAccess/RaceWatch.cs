@@ -122,6 +122,9 @@ internal static class RaceWatch
             Collect();
             CollectSigns();
             _nextNumber = Next() != null ? Next().Number : 0;
+            _exitOn = false;
+            var from = _cps.Find(c => !c.Finish && c.Number == VehicleMenu.lastCheckpointNumber);
+            if (VehicleMenu.lastCheckpointNumber > 0 && from != null && from.C != null) StartExit(from);
             Intro();
         }
         if (!_introDone) { RaceCues.Idle(); return; }
@@ -225,6 +228,7 @@ internal static class RaceWatch
         if (next.Number < _nextNumber) { _nextNumber = next.Number; return; }
         var passed = _cps.Find(c => c.Number == _nextNumber);
         _nextNumber = next.Number;
+        if (passed != null && passed.C != null) StartExit(passed);
         if (passed != null) RaceCues.Passed(passed.Save);
         if (!Settings.Checkpoints || passed == null) return;
         var parts = new List<string> { Name(passed) };
@@ -243,7 +247,62 @@ internal static class RaceWatch
         var vp = _vm.newVehicle.GetComponent<VehicleParent>();
         var grounded = vp == null || vp.groundedWheels > 0;
         RaceCues.Tick(active, car, grounded, next != null ? PositionOf(next) : (Vector3?)null,
+            next != null ? AimFor(next, car.position) : (Vector3?)null,
             next != null && next.Save, next != null && next.Finish);
+    }
+
+    // Guiding through gates. A checkpoint's forward axis is the direction of travel through it
+    // (checked on Pedal Pushin Papa: every gate faces from one checkpoint to the next). Checkpoint 1
+    // there stands in a walled pavilion whose doors are 2.5 to 2.8 m wide and lie on that axis; the
+    // straight line from the start ran into the entrance post and the line to checkpoint 2 into the
+    // exit post, so the rider stopped inside with four turrets firing (user report, 22:33 log).
+    // The beacon now leads onto the gate's axis well before the gate (pure pursuit with a lookahead)
+    // and, after a gate or a respawn at one, straight on along its axis for ExitLength metres.
+    private const float ExitLength = 14f;
+    private static bool _exitOn;
+    private static Vector3 _exitPoint, _exitDir;
+    private static float _exitUntil;
+
+    private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+    private static void StartExit(Cp cp)
+    {
+        var f = Flat(cp.C.transform.forward);
+        if (f.sqrMagnitude < 0.25f || _vm == null || _vm.newVehicle == null) return;
+        f.Normalize();
+        var car = _vm.newVehicle.transform;
+        var body = _vm.newVehicle.GetComponent<Rigidbody>();
+        var heading = body != null && body.velocity.sqrMagnitude > 1f ? body.velocity : car.forward;
+        _exitDir = Vector3.Dot(Flat(heading), f) >= 0f ? f : -f;
+        _exitPoint = PositionOf(cp);
+        _exitUntil = Time.unscaledTime + 8f;
+        _exitOn = true;
+    }
+
+    /// <summary>The point the beacon sounds from: on the way out of the last gate, then onto the next gate's axis.</summary>
+    private static Vector3 AimFor(Cp next, Vector3 car)
+    {
+        var target = PositionOf(next);
+        if (_exitOn)
+        {
+            var rel = Flat(car - _exitPoint);
+            var b = Vector3.Dot(rel, _exitDir);
+            var side = (rel - _exitDir * b).magnitude;
+            if (b < ExitLength && side < 6f && Time.unscaledTime < _exitUntil)
+                return _exitPoint + _exitDir * (Mathf.Max(b, 0f) + 6f);
+            _exitOn = false;
+        }
+        var f = Flat(next.C.transform.forward);
+        if (f.sqrMagnitude < 0.25f) return target;
+        f.Normalize();
+        var r = Flat(car - target);
+        var along = Vector3.Dot(r, f);
+        var through = along > 0f ? -f : f;
+        var a = Mathf.Abs(along);
+        var lateral = (r - f * along).magnitude;
+        if (a < 3f || lateral > a * 2f + 10f) return target;
+        var look = Mathf.Clamp(a * 0.4f, 6f, 20f);
+        return target - through * Mathf.Max(a - look, 0f);
     }
 
     /// <summary>

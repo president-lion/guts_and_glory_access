@@ -130,7 +130,7 @@ internal static class Strings
     public const string OptSigns = "Signs";
     public const string OptSignsHelp = "Read the tutorial signs beside the track when you come near one.";
     public const string OptBeacon = "Checkpoint beacon";
-    public const string OptBeaconHelp = "A marimba from the next checkpoint's direction, faster as you get closer, lower when it is beside or behind you. A save point alternates two notes, the finish rolls three.";
+    public const string OptBeaconHelp = "A marimba leading to the next checkpoint, faster as you get closer, lower when it is beside or behind you. It leads you in straight through each checkpoint and straight out the other side, so you go through doorways and gaps rather than into their walls; keep it centred. A save point alternates two notes, the finish rolls three.";
     public const string OptCpSounds = "Checkpoint bells";
     public const string OptCpSoundsHelp = "A bell strum when you pass a checkpoint, a longer one at a save point, and a full chord at the finish.";
     public const string OptEdges = "Edge cellos";
