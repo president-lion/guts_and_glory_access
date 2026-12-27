@@ -19,7 +19,7 @@ namespace GutsAndGloryAccess;
 /// - Signs: world-space canvases with text (the tutorial panels), read once per track when the
 ///   vehicle comes within 20 m.
 /// Keys in a race: Home where is the next checkpoint, T time and progress, G speed and boost,
-/// Y the vehicle's attitude.
+/// Y the vehicle's attitude, H the nearest hazard.
 /// </summary>
 internal static class RaceWatch
 {
@@ -85,6 +85,9 @@ internal static class RaceWatch
             _nextVmSearch = now + 1f;
             _vm = UnityEngine.Object.FindObjectOfType<VehicleMenu>();
             if (_vm == null) return;
+            // A new VehicleMenu means the level was loaded again: start over.
+            _spawned = false;
+            _introDone = false;
         }
 
         if (!VehicleMenu.playerIsSpawned || _vm.newVehicle == null)
@@ -306,6 +309,21 @@ internal static class RaceWatch
         if (next.Save) parts.Add(Strings.SavePoint);
         parts.Add(WhereIs(next));
         Speech.Say(TextClean.Join(parts));
+    }
+
+    /// <summary>H: the nearest hazard, what kind and where.</summary>
+    public static void SayHazard()
+    {
+        if (!Ready()) return;
+        if (!Terrain.HazardFound) { Speech.Say(Strings.NoHazard); return; }
+        var car = _vm.newVehicle.transform;
+        var kind = Terrain.HazardKind == HazardKind.Explosive ? Strings.HazardExplosive
+            : Terrain.HazardKind == HazardKind.Shooter ? Strings.HazardShooter
+            : Terrain.HazardKind == HazardKind.Blade ? Strings.HazardBlade
+            : Terrain.HazardKind == HazardKind.Laser ? Strings.HazardLaser
+            : Strings.HazardMoving;
+        var to = Terrain.HazardPoint - car.position;
+        Speech.Say(kind + ", " + RaceFormat.Where(new Vector3(to.x, 0, to.z).magnitude, Terrain.HazardBearing, to.y));
     }
 
     /// <summary>T: race time, next checkpoint of the total, best time.</summary>

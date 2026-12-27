@@ -12,6 +12,7 @@ public sealed class Mod : MelonMod
 {
     private float _nextHeartbeat;
     private string _scene = "";
+    private int _sceneHandle;
 
     public override void OnInitializeMelon()
     {
@@ -42,8 +43,11 @@ public sealed class Mod : MelonMod
         catch (Exception ex) { Log.Once("FreezeWatch", ex); }
 
         // Scene changes are polled: simple, and independent of MelonLoader's scene hooks on old Unity.
-        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-        if (scene != _scene) { _scene = scene; SceneChanged(scene); }
+        // A respawn (V) or Start Over reloads the same scene: the name stays, the handle changes.
+        var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        var scene = active.name;
+        var handle = active.GetHashCode();
+        if (scene != _scene || handle != _sceneHandle) { _scene = scene; _sceneHandle = handle; SceneChanged(scene); }
 
         if (Settings.DebugLog && Time.unscaledTime >= _nextHeartbeat)
         {

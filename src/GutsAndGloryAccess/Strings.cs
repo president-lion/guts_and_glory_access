@@ -88,6 +88,12 @@ internal static class Strings
     public const string Degrees = "{0} degrees";
     public const string RiderOff = "rider off";
     public const string Sign = "Sign: {0}";
+    public const string NoHazard = "no hazard near";
+    public const string HazardMoving = "moving object";
+    public const string HazardExplosive = "explosive";
+    public const string HazardShooter = "turret";
+    public const string HazardBlade = "saw blade";
+    public const string HazardLaser = "laser";
 
     // Control mapper
     public const string ColumnKeyboard = "keyboard";
@@ -133,7 +139,7 @@ internal static class Strings
     public const string OptAir = "Air clarinet";
     public const string OptAirHelp = "In the air, a clarinet that bends up when the nose is up and down when it is down, and pans to the side you are rolled. A second, matching note means level and ready to land; a clashing one means upside down.";
     public const string OptHazards = "Hazard violins";
-    public const string OptHazardsHelp = "A violin tremolo from the nearest moving or spinning thing, such as a car, a saw or a swinging ball. Louder nearer, higher as it closes in.";
+    public const string OptHazardsHelp = "A violin from the nearest danger within 35 metres, louder nearer: a fast high tremolo for something moving or spinning at you, a slower pulse for an explosive, a middle tremolo for a turret or laser. H says what and where it is.";
     public const string OptCueVolume = "Sound volume";
     public const string OptCueVolumeHelp = "How loud the mod's sounds are, from 0 (off) to 4. Left and Right change it.";
     public const string OptRescue = "Select on empty screens";

@@ -20,8 +20,9 @@ namespace GutsAndGloryAccess;
 /// - How am I flying? In the air (no wheel down, more than 0.7 m up, for 0.15 s) a clarinet holds D4,
 ///   bent up when the nose is up and down when it is down (12 semitones at 90 degrees), panned to the
 ///   side you are rolled. Level, it adds the fifth (A4): ready to land. Upside down, a clashing E flat.
-/// - Is something moving at me? A violin tremolo (violin.calmsynth) from the nearest moving or
-///   spinning thing within 35 m, louder nearer, bent up as it closes in faster.
+/// - Is something dangerous near? A violin (violin.calmsynth) from the nearest danger within 35 m,
+///   louder nearer: C6 fast tremolo for something moving or spinning (bent up as it closes in),
+///   A5 tremolo for a turret or laser, F#5 slow pulse for an explosive.
 /// - Bells (bell.calmsynth): passing a checkpoint strums C E G, a save point C E G C E, the finish
 ///   the whole F chord.
 /// All but the bells stop while the rider is off, paused, or before the intro. Changes go to cues.log.
@@ -257,15 +258,19 @@ internal static class RaceCues
         if (!_hazardLogged)
         {
             _hazardLogged = true;
-            Log.Append("cues.log", "hazard " + Terrain.HazardName + " at " + Mathf.RoundToInt(Terrain.HazardDistance) + " m");
+            Log.Append("cues.log", "hazard " + Terrain.HazardKind + " " + Terrain.HazardName + " at " + Mathf.RoundToInt(Terrain.HazardDistance) + " m");
         }
         var near = Mathf.Clamp01(1f - Terrain.HazardDistance / 35f);
         var behind = Mathf.Abs(Terrain.HazardBearing) > 112.5f;
         _tremolo.Cue.Level((0.2f + 0.8f * near * near) * (behind ? 0.8f : 1f) * Master, Pan(Terrain.HazardBearing));
         _tremolo.Cue.Bend(Mathf.Clamp01(Terrain.HazardClosing / 15f) * 5f / 12f);
         if (now < _tremolo.Next) return;
-        _tremolo.Next = now + 0.075f;
-        _tremolo.Hit(84, 0.55f + 0.3f * near, now, 0.06f);
+        // Moving or spinning: fast high tremolo. Explosive: a slower pulse on F#5. Turret or laser: A5.
+        var kind = Terrain.HazardKind;
+        var key = kind == HazardKind.Explosive ? 78 : kind == HazardKind.Shooter || kind == HazardKind.Laser ? 81 : 84;
+        var rate = kind == HazardKind.Explosive ? 0.22f : kind == HazardKind.Shooter || kind == HazardKind.Laser ? 0.11f : 0.075f;
+        _tremolo.Next = now + rate;
+        _tremolo.Hit(key, 0.55f + 0.3f * near, now, Mathf.Min(0.12f, rate * 0.8f));
     }
 
     /// <summary>A checkpoint was passed (not the finish, which rings on its own).</summary>

@@ -3,6 +3,8 @@ using UnityEngine;
 
 namespace GutsAndGloryAccess;
 
+internal enum HazardKind { Moving, Explosive, Shooter, Blade, Laser }
+
 /// <summary>
 /// What is around the vehicle, from Unity physics queries, for the race cues. Run every 0.1 s.
 /// - Edges: on each side, rays down at 1.5, 3, 4.5 and 6 m out (a little ahead at speed); an edge is
@@ -15,6 +17,10 @@ namespace GutsAndGloryAccess;
 /// - Hazards: every 0.25 s, colliders within 35 m are sampled; one that moved faster than 2.5 m/s
 ///   or turned faster than 120 degrees a second since the last sample (and is not the player, a
 ///   pedestrian, or a checkpoint) is a hazard. The nearest one approaching counts.
+/// - Known dangers count whether they move or not (found every 3 s by type): explosives
+///   (ContactExplosive, TimedExplosive, GasMine, SeekerBomb), shooters (PrefabShooter, the
+///   crossbow turrets; ProjectileSpawner, ArcShooter, clscannon), lasers (LaserTurret, LaserSpawner,
+///   ReflectorTurret) and saw blades (CircularSawBlade).
 /// The vehicle's own colliders (and its rider while seated) are skipped, as are triggers for terrain.
 /// </summary>
 internal static class Terrain
@@ -32,6 +38,12 @@ internal static class Terrain
     public static bool HazardFound;
     public static float HazardDistance, HazardBearing, HazardClosing;
     public static string HazardName = "";
+    public static HazardKind HazardKind;
+    public static Vector3 HazardPoint;
+
+    private struct Known { public Transform T; public HazardKind Kind; }
+    private static readonly List<Known> _known = new List<Known>();
+    private static float _nextKnown;
     public static float HeightAboveGround = -1f;
     public static float Speed;
 
@@ -55,6 +67,8 @@ internal static class Terrain
         _self.Clear();
         _samples.Clear();
         _ignore.Clear();
+        _known.Clear();
+        _nextKnown = 0f;
         Clear();
         if (vehicle == null) return;
         foreach (var c in vehicle.GetComponentsInChildren<Collider>(true)) _self.Add(c);
@@ -210,9 +224,32 @@ internal static class Terrain
         if (best < float.MaxValue) { ObstacleFound = true; ObstacleTime = best / Speed; }
     }
 
+    private static void AddKnown<T>(HazardKind kind) where T : Component
+    {
+        foreach (var c in Object.FindObjectsOfType<T>()) if (c != null) _known.Add(new Known { T = c.transform, Kind = kind });
+    }
+
+    private static void FindKnown()
+    {
+        _known.Clear();
+        AddKnown<ContactExplosive>(HazardKind.Explosive);
+        AddKnown<TimedExplosive>(HazardKind.Explosive);
+        AddKnown<GasMine>(HazardKind.Explosive);
+        AddKnown<SeekerBomb>(HazardKind.Explosive);
+        AddKnown<PrefabShooter>(HazardKind.Shooter);
+        AddKnown<ProjectileSpawner>(HazardKind.Shooter);
+        AddKnown<ArcShooter>(HazardKind.Shooter);
+        AddKnown<clscannon>(HazardKind.Shooter);
+        AddKnown<LaserTurret>(HazardKind.Laser);
+        AddKnown<LaserSpawner>(HazardKind.Laser);
+        AddKnown<ReflectorTurret>(HazardKind.Laser);
+        AddKnown<CircularSawBlade>(HazardKind.Blade);
+    }
+
     private static void Hazards(float now)
     {
         HazardFound = false;
+        if (now >= _nextKnown) { _nextKnown = now + 3f; FindKnown(); }
         var p = _car.position;
         var fwd = _car.forward;
         var carVel = _body != null ? _body.velocity : Vector3.zero;
@@ -249,6 +286,21 @@ internal static class Terrain
             HazardBearing = Bearing(fwd, closest - p);
             HazardClosing = Mathf.Max(0f, closing);
             HazardName = c.name;
+            HazardKind = spinning && !moving ? HazardKind.Blade : HazardKind.Moving;
+            HazardPoint = closest;
+        }
+        foreach (var k in _known)
+        {
+            if (k.T == null || !k.T.gameObject.activeInHierarchy) continue;
+            var d = Vector3.Distance(k.T.position, p);
+            if (d > HazardRange || d >= best) continue;
+            best = d;
+            HazardDistance = d;
+            HazardBearing = Bearing(fwd, k.T.position - p);
+            HazardClosing = 0f;
+            HazardName = k.T.name;
+            HazardKind = k.Kind;
+            HazardPoint = k.T.position;
         }
         HazardFound = best < float.MaxValue;
         if (_samples.Count > 4000)
