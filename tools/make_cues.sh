@@ -89,6 +89,20 @@ amp_env 0.002 0.09 0.6 0.04
 # FM electric-piano kit, a bell-like tine tone unlike the other cues.
 mk hit "classic FM" 0 2 0.2 1.2 "Health Note"
 
+# Spinning saws: a buzz saw whine. A bright saw wave through a resonant low pass with a fast 17 Hz
+# warble (the teeth); the mod holds A4 and bends it down to an octave below as the blade swings out
+# of your path, so a turning arm swoops up and down.
+base buzzsaw 12 0.12 0.8 -11 "Buzz Saw"
+$CS table harmonics WT1 "if(h <= 48, 1 / h, 0)" > /dev/null
+$CS setting WT1 unison 2 > /dev/null; $CS set WT1 detune 0.08 > /dev/null
+$CS insert "LFO (Surge XT)" --name teeth before WT1 pitch > /dev/null 2>&1
+depth_of teeth -0.3 0.3
+$CS set teeth rate 17 > /dev/null
+c=$($CS show | grep '"WT1" audio to "voice sum" audio' | grep -o 'connection [0-9]*' | grep -o '[0-9]*')
+$CS insert "low pass" --name bite between $c > /dev/null 2>&1
+$CS set bite cutoff 3200 > /dev/null; $CS set bite Q 6 > /dev/null
+amp_env 0.01 1 0.85 0.2
+
 [ "$1" = render ] || exit 0
 mkdir -p ../../research/patches
 r() { CALMSYNTH_PATCH=$1.calmsynth $CS render --out ../../research/patches/$1.wav --notes "$2" 2>&1 | grep -E "^level|loudness" | tr '\n' ' '; echo " <- $1"; }
@@ -102,3 +116,4 @@ r whoosh "A4:2"
 r laser "A3:0.4 A3:1.2"
 r bomb "A5:0.1 _:0.15 A5:0.1 _:0.15 A5:0.1"
 r hit "C5:0.4 A4:0.4 F4:0.4 C4:0.6"
+r buzzsaw "A4:1.5 A3:1"

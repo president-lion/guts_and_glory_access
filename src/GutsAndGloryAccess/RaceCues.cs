@@ -123,7 +123,7 @@ internal static class RaceCues
     private static bool _loaded;
     private static CueSynth.Cue _bell;
     private static readonly Beat _beacon = new Beat(), _drum = new Beat(), _tremolo = new Beat(), _tick = new Beat();
-    private static readonly Held _whoosh = new Held { Name = "bolt" }, _laser = new Held { Name = "turret" };
+    private static readonly Held _whoosh = new Held { Name = "bolt" }, _laser = new Held { Name = "turret" }, _buzz = new Held { Name = "saw" };
     private static int _shots;
     private static CueSynth.Cue _hit;
     private static string _hazardLog;
@@ -158,6 +158,7 @@ internal static class RaceCues
         _laser.Cue = CueSynth.Load("laser");
         _tick.Cue = CueSynth.Load("bomb");
         _hit = CueSynth.Load("hit");
+        _buzz.Cue = CueSynth.Load("buzzsaw");
     }
 
     public static void OnSceneLoaded() { StopAll(); _finished = false; }
@@ -236,7 +237,7 @@ internal static class RaceCues
 
     private static float EdgeVolume(float d)
     {
-        var near = Mathf.Clamp01(1f - (d - 1.5f) / 5f);
+        var near = Mathf.Clamp01(1f - (d - 0.5f) / 5.5f);
         return (0.25f + 0.75f * near * near) * Master;
     }
 
@@ -314,6 +315,15 @@ internal static class RaceCues
             if (on && _laser.On) _laser.Restart();
         }
 
+        // Spinning saws: a buzz saw on A4 from the next saw mill on your line, bent down as far as an
+        // octave as its nearest blade swings out of your path (0.8 m to 4.8 m off the line), louder
+        // when a blade is in the way. A turning arm swoops up and down; go just after it falls.
+        var s = Terrain.Saw;
+        var clear = s.Found ? Mathf.Clamp01((Mathf.Abs(s.Lateral) - 0.8f) / 4f) : 1f;
+        var sawNear = s.Found ? Mathf.Clamp01(1f - s.Distance / 25f) : 0f;
+        _buzz.Set(on && s.Found, 69, (0.25f + 0.75f * sawNear) * (0.35f + 0.65f * (1f - clear)) * Master, Pan(s.Bearing), now, s.Found ? s.Name : null);
+        if (s.Found) _buzz.Cue?.Bend(-clear);
+
         // Explosives: a time bomb beeping on A5, a square wave, faster nearer.
         var e = Terrain.Bomb;
         if (on && e.Found && _tick.Cue != null)
@@ -388,7 +398,7 @@ internal static class RaceCues
         if (_whoosh.On) _whoosh.Cue?.Bend(0f);
         _beacon.Stop(); _drum.Stop(); _tremolo.Stop(); _tick.Stop();
         _edgeL.Stop(); _edgeR.Stop(); _drop.Stop(); _air.Stop(); _airFifth.Stop();
-        _whoosh.Stop(); _laser.Stop();
+        _whoosh.Stop(); _laser.Stop(); _buzz.Stop();
         _hazardLog = null;
         _airborneSince = -1f;
         _obstacleLogged = false;

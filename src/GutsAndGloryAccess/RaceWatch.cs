@@ -123,6 +123,7 @@ internal static class RaceWatch
             CollectSigns();
             _nextNumber = Next() != null ? Next().Number : 0;
             _exitOn = false;
+            _narrowId = 0;
             var from = _cps.Find(c => !c.Finish && c.Number == VehicleMenu.lastCheckpointNumber);
             if (VehicleMenu.lastCheckpointNumber > 0 && from != null && from.C != null) StartExit(from);
             Intro();
@@ -139,6 +140,25 @@ internal static class RaceWatch
         Beacon();
         Stunts();
         Signs();
+        NarrowWay();
+    }
+
+    private static int _narrowId;
+
+    /// <summary>
+    /// Says a plank or narrow ramp coming up (Terrain.Narrow), once per surface: how far, how wide,
+    /// and where its middle is when that is off your line by half a metre or more.
+    /// </summary>
+    private static void NarrowWay()
+    {
+        var n = Terrain.Narrow;
+        if (!n.Found || n.Id == _narrowId || !Settings.RaceAnnouncements || RiderDismount.riderIsDismounted) return;
+        _narrowId = n.Id;
+        var text = string.Format(Strings.NarrowAhead, Mathf.RoundToInt(n.Distance), RaceFormat.Metres(n.Width));
+        if (Mathf.Abs(n.Offset) >= 0.5f)
+            text += ", " + string.Format(n.Offset > 0f ? Strings.MiddleRight : Strings.MiddleLeft, RaceFormat.Metres(Mathf.Abs(n.Offset)));
+        Log.Append("cues.log", "narrow: " + text);
+        Speech.Say(text);
     }
 
     // ---- checkpoints ---------------------------------------------------------------------

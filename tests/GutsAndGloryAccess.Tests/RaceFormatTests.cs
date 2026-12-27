@@ -55,6 +55,16 @@ public class RaceFormatTests
     }
 
     [Theory]
+    [InlineData(2.4, "2.5")]
+    [InlineData(1.1, "1")]
+    [InlineData(0.6, "0.5")]
+    [InlineData(12.6, "13")]
+    public void Metres(double m, string said)
+    {
+        Assert.Equal(said, RaceFormat.Metres(m));
+    }
+
+    [Theory]
     [InlineData("Jump: 0 m", false)]
     [InlineData("Jump: 2 m", false)]
     [InlineData("Jump: 6 m", true)]

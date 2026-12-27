@@ -95,6 +95,9 @@ internal static class Strings
     public const string HazardExplosive = "explosive";
     public const string HazardShooter = "turret";
     public const string HazardBlade = "saw blade";
+    public const string NarrowAhead = "narrow way up, {0} metres ahead, {1} metres wide";
+    public const string MiddleLeft = "middle {0} metres left";
+    public const string MiddleRight = "middle {0} metres right";
     public const string HazardLaser = "laser";
     public const string HazardBolt = "crossbow bolt";
 
@@ -134,7 +137,7 @@ internal static class Strings
     public const string OptCpSounds = "Checkpoint bells";
     public const string OptCpSoundsHelp = "A bell strum when you pass a checkpoint, a longer one at a save point, and a full chord at the finish.";
     public const string OptEdges = "Edge cellos";
-    public const string OptEdgesHelp = "A held cello note on each side where the ground drops away within 6 metres, louder the closer: low C on the left, G on the right. Both at once means a narrow way.";
+    public const string OptEdgesHelp = "A held cello note on each side where the ground drops away within 6 metres, louder the closer, from half a metre out: low C on the left, G on the right. Both at once means a narrow way such as a plank; keep them equally loud. A plank or narrow ramp coming up is also spoken with how wide it is.";
     public const string OptDrops = "Drop flute";
     public const string OptDropsHelp = "A flute while the ground ends ahead of you, such as a cliff, a gap or the end of a ramp. Louder as you reach it, lower for a deeper drop.";
     public const string OptObstacles = "Obstacle drum";
@@ -142,7 +145,7 @@ internal static class Strings
     public const string OptAir = "Air clarinet";
     public const string OptAirHelp = "In the air, a clarinet that bends up when the nose is up and down when it is down, and pans to the side you are rolled. A second, matching note means level and ready to land; a clashing one means upside down.";
     public const string OptHazards = "Hazard sounds";
-    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
+    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, a buzz saw for the next spinning saw ahead that rises in pitch as a blade swings into your path and falls as it swings out (go just after it falls), and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
     public const string OptHealth = "Health notes";
     public const string OptHealthHelp = "A note each time the rider is hit, its pitch the health left: C5 at full health, falling to C4 near none. H says your health.";
     public const string OptBoltDamage = "Bolt damage";

@@ -39,6 +39,14 @@ internal static class RaceFormat
     }
 
     /// <summary>"checkpoint 3 of 12" or "finish line".</summary>
+    /// <summary>A short length to the half metre under 10 m ("2.5", "3"), whole metres above.</summary>
+    public static string Metres(double metres)
+    {
+        if (metres >= 10) return Math.Round(metres).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var half = Math.Round(metres * 2) / 2;
+        return half.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public static string Checkpoint(int number, int total, bool finish)
     {
         if (finish) return Strings.FinishLine;

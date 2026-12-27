@@ -7,9 +7,10 @@ internal enum HazardKind { Moving, Explosive, Shooter, Blade, Laser, Bolt }
 
 /// <summary>
 /// What is around the vehicle, from Unity physics queries, for the race cues. Run every 0.1 s.
-/// - Edges: on each side, rays down at 1.5, 3, 4.5 and 6 m out (a little ahead at speed); an edge is
-///   where there is no ground within 2.5 m below the vehicle's ground. A wall between the vehicle and
-///   the point stops the search on that side.
+/// - Edges: on each side, rays down from 0.5 to 6 m out (a little ahead at speed, following the slope);
+///   an edge is ground missing 0.8 to 2.5 m below (see EdgeOn). A wall first stops the search on that side.
+/// - Narrow: a plank or narrow ramp rising ahead (see NarrowAhead).
+/// - Saws: the next spinning saw mill on your line and how far its nearest blade is from it (see Saws).
 /// - Drop ahead: rays down along the way the vehicle moves, out to 1.5 s of travel (6 to 45 m), each
 ///   compared with the ground found before it; the first that falls more than 3 m is the drop.
 /// - Obstacle: a 0.6 m sphere swept along the velocity for 2.5 s of travel; a steep surface hit
@@ -50,6 +51,18 @@ internal static class Terrain
     public static Threat Mover, Bolt, Turret, Bomb;
     /// <summary>The nearest of all four, for the H key.</summary>
     public static Threat Nearest;
+    /// <summary>
+    /// The spinning saw that matters next: of the saw mills whose pivot (the root object) is ahead
+    /// within 25 m and within 6 m of your line, the nearest; of its blades, the one closest to your
+    /// line. Lateral is that blade's distance from the line (right positive). Read every frame.
+    /// </summary>
+    public struct SawInfo { public bool Found; public float Distance, Lateral, Bearing; public string Name; public Vector3 Point; }
+    public static SawInfo Saw;
+
+    /// <summary>A raised surface ahead narrower than 4.5 m (a plank, a narrow ramp): where it starts and how wide it is.</summary>
+    public struct NarrowInfo { public bool Found; public float Distance, Width, Offset, Rise; public int Id; }
+    public static NarrowInfo Narrow;
+
     /// <summary>Counts shots by turrets within TurretRange; the cues play a zap when it goes up.</summary>
     public static int Shots;
 
@@ -60,6 +73,8 @@ internal static class Terrain
     private static readonly Dictionary<PrefabShooter, float> _shooters = new Dictionary<PrefabShooter, float>();
     private static readonly List<Rigidbody> _bolts = new List<Rigidbody>();
     private static readonly HashSet<Collider> _boltColliders = new HashSet<Collider>();
+    private static readonly List<CircularSawBlade> _saws = new List<CircularSawBlade>();
+    private static readonly HashSet<Transform> _sawRoots = new HashSet<Transform>();
     private static float _nextKnown;
     public static float HeightAboveGround = -1f;
     public static float Speed;
@@ -88,6 +103,8 @@ internal static class Terrain
         _shooters.Clear();
         _bolts.Clear();
         _boltColliders.Clear();
+        _saws.Clear();
+        _sawRoots.Clear();
         _nextKnown = 0f;
         Clear();
         if (vehicle == null) return;
@@ -101,6 +118,8 @@ internal static class Terrain
         Left = Right = default(Side);
         DropFound = ObstacleFound = false;
         Mover = Bolt = Turret = Bomb = Nearest = default(Threat);
+        Saw = default(SawInfo);
+        Narrow = default(NarrowInfo);
         HeightAboveGround = -1f;
         Speed = 0f;
     }
@@ -119,6 +138,7 @@ internal static class Terrain
             _nextHazard = now + 0.25f;
             Hazards(now);
         }
+        Saws();
     }
 
     private static bool Skip(Collider c)
@@ -177,24 +197,117 @@ internal static class Terrain
             Left = EdgeOn(p, ground, -right, ahead);
             Right = EdgeOn(p, ground, right, ahead);
             DropAhead(p, ground, vel, fwd);
+            NarrowAhead(p, ground, vel, fwd);
         }
         ObstacleAhead(p, vel, fwd);
         ShotsAndBolts(p, vel, fwd);
     }
 
+    private static readonly float[] EdgeSteps = { 0.5f, 1f, 1.5f, 2.25f, 3f, 4.5f, 6f };
+
+    /// <summary>
+    /// Probes start from the ground at the look-ahead point (found first, so a slope or a plank
+    /// rising ahead is followed) and step out sideways. An edge is ground missing more than
+    /// max(0.8, min(0.7 d, 2.5)) m below: a 2.5 m plank shows from its first metre up, while a
+    /// hillside sloping away gently does not.
+    /// </summary>
     private static Side EdgeOn(Vector3 p, float ground, Vector3 side, Vector3 ahead)
     {
-        var origin = new Vector3(p.x, ground + 1f, p.z);
-        foreach (var d in new[] { 1.5f, 3f, 4.5f, 6f })
+        var baseY = ground;
+        RaycastHit c;
+        if (ahead.sqrMagnitude > 0.01f && Ray(new Vector3(p.x, ground + 4f, p.z) + ahead, Vector3.down, 10f, out c)) baseY = c.point.y;
+        var origin = new Vector3(p.x, baseY + 1f, p.z) + ahead;
+        foreach (var d in EdgeSteps)
         {
-            var q = origin + side * d + ahead;
+            var q = origin + side * d;
             RaycastHit w;
             var toQ = q - origin;
             if (Ray(origin, toQ.normalized, toQ.magnitude, out w)) return default(Side); // wall first
+            var drop = Mathf.Max(0.8f, Mathf.Min(0.7f * d, DropBelow));
             RaycastHit h;
-            if (!Ray(q, Vector3.down, 1f + DropBelow, out h)) return new Side { Found = true, Distance = d };
+            if (!Ray(q, Vector3.down, 1f + drop, out h)) return new Side { Found = true, Distance = d };
         }
         return default(Side);
+    }
+
+    /// <summary>
+    /// Along the way ahead (3 s of travel, 10 to 40 m), the first ground more than 0.8 m above the
+    /// vehicle's, reached by a slope no steeper than 0.6 m a metre: how wide it is there (rays down every 0.25 m out to 3 m each side, until the
+    /// surface falls away more than 0.8 m). Narrower than 4.5 m counts.
+    /// </summary>
+    private static void NarrowAhead(Vector3 p, float ground, Vector3 vel, Vector3 fwd)
+    {
+        Narrow = default(NarrowInfo);
+        var dir = Speed > 2f ? new Vector3(vel.x, 0, vel.z).normalized : fwd;
+        if (dir.sqrMagnitude < 0.5f) return;
+        var right = Vector3.Cross(Vector3.up, dir);
+        var reach = Mathf.Clamp(Speed * 3f, 10f, 40f);
+        var last = ground;
+        for (var d = 2f; d <= reach; d += 1f)
+        {
+            var q = new Vector3(p.x, last + 4f, p.z) + dir * d;
+            RaycastHit h;
+            if (!Ray(q, Vector3.down, 12f, out h)) return;
+            var y = h.point.y;
+            // A step of more than 0.6 m in a metre is a table, a post or a wall, not a way up.
+            if (y - last > 0.6f) return;
+            if (y - ground > 0.8f)
+            {
+                var l = Extent(h.point, -right);
+                var r = Extent(h.point, right);
+                if (l + r < 4.5f)
+                    Narrow = new NarrowInfo { Found = true, Distance = d, Width = l + r, Offset = (r - l) / 2f, Rise = y - ground, Id = h.collider.GetInstanceID() };
+                return;
+            }
+            last = y;
+        }
+    }
+
+    private static float Extent(Vector3 top, Vector3 side)
+    {
+        for (var s = 0.25f; s <= 3f; s += 0.25f)
+        {
+            RaycastHit h;
+            if (!Ray(top + Vector3.up + side * s, Vector3.down, 1.8f, out h)) return s;
+        }
+        return 3f;
+    }
+
+    private static void Saws()
+    {
+        Saw = default(SawInfo);
+        if (_saws.Count == 0) return;
+        var p = _car.position;
+        var vel = _body != null ? _body.velocity : Vector3.zero;
+        var dir = new Vector3(vel.x, 0, vel.z);
+        if (dir.sqrMagnitude < 1f) dir = new Vector3(_car.forward.x, 0, _car.forward.z);
+        if (dir.sqrMagnitude < 1e-4f) return;
+        dir.Normalize();
+        var right = Vector3.Cross(Vector3.up, dir);
+        Transform mill = null;
+        var bestAhead = float.MaxValue;
+        foreach (var root in _sawRoots)
+        {
+            if (root == null) continue;
+            var rel = root.position - p;
+            var a = Vector3.Dot(rel, dir);
+            var l = Vector3.Dot(rel, right);
+            if (a < -2f || a > 25f || Mathf.Abs(l) > 6f || a >= bestAhead) continue;
+            bestAhead = a;
+            mill = root;
+        }
+        if (mill == null) return;
+        var best = float.MaxValue;
+        foreach (var s in _saws)
+        {
+            if (s == null || s.transform.root != mill || !s.gameObject.activeInHierarchy) continue;
+            var rel = s.transform.position - p;
+            var l = Vector3.Dot(rel, right);
+            if (Mathf.Abs(l) >= best) continue;
+            best = Mathf.Abs(l);
+            var flat = new Vector3(rel.x, 0, rel.z);
+            Saw = new SawInfo { Found = true, Distance = flat.magnitude, Lateral = l, Bearing = Bearing(new Vector3(_car.forward.x, 0, _car.forward.z), flat), Name = mill.name, Point = s.transform.position };
+        }
     }
 
     private static void DropAhead(Vector3 p, float ground, Vector3 vel, Vector3 fwd)
@@ -265,7 +378,14 @@ internal static class Terrain
         AddKnown<LaserTurret>(HazardKind.Laser);
         AddKnown<LaserSpawner>(HazardKind.Laser);
         AddKnown<ReflectorTurret>(HazardKind.Laser);
-        AddKnown<CircularSawBlade>(HazardKind.Blade);
+        _saws.Clear();
+        _sawRoots.Clear();
+        foreach (var s in Object.FindObjectsOfType<CircularSawBlade>())
+        {
+            if (s == null || s.isProjectile) continue;
+            _saws.Add(s);
+            _sawRoots.Add(s.transform.root);
+        }
         foreach (var ps in Object.FindObjectsOfType<PrefabShooter>())
             if (ps != null && !_shooters.ContainsKey(ps)) _shooters[ps] = ps.m_lastShot;
     }
@@ -323,6 +443,8 @@ internal static class Terrain
         Nearest = default(Threat);
         foreach (var t in new[] { Bolt, Mover, Turret, Bomb })
             if (t.Found && (!Nearest.Found || t.Distance < Nearest.Distance)) Nearest = t;
+        if (Saw.Found && (!Nearest.Found || Saw.Distance < Nearest.Distance))
+            Nearest = new Threat { Found = true, Distance = Saw.Distance, Bearing = Saw.Bearing, Point = Saw.Point, Name = Saw.Name, Kind = HazardKind.Blade };
     }
 
     private static void Hazards(float now)
@@ -335,7 +457,7 @@ internal static class Terrain
         var mover = default(Threat);
         foreach (var c in Physics.OverlapSphere(p, HazardRange, ~0, QueryTriggerInteraction.Collide))
         {
-            if (Skip(c) || _boltColliders.Contains(c)) continue;
+            if (Skip(c) || _boltColliders.Contains(c) || _sawRoots.Contains(c.transform.root)) continue;
             var t = c.transform;
             var id = c.GetInstanceID();
             seen.Add(id);
