@@ -100,6 +100,16 @@ internal static class Strings
     public const string MiddleRight = "middle {0} metres right";
     public const string HazardLaser = "laser";
     public const string HazardBolt = "crossbow bolt";
+    public const string CornerEasy = "easy {0}";
+    public const string CornerPlain = "{0}";
+    public const string CornerSharp = "sharp {0}";
+    public const string CornerHairpin = "hairpin {0}";
+    public const string Left = "left";
+    public const string Right = "right";
+    public const string CornerCall = "{0}, {1} metres";
+    public const string OffRoad = "off road";
+    public const string OnRoad = "on road";
+    public const string ByRoad = "{0} metres by road";
 
     // Control mapper
     public const string ColumnKeyboard = "keyboard";
@@ -145,9 +155,13 @@ internal static class Strings
     public const string OptAir = "Air clarinet";
     public const string OptAirHelp = "In the air, a clarinet that bends up when the nose is up and down when it is down, and pans to the side you are rolled. A second, matching note means level and ready to land; a clashing one means upside down.";
     public const string OptHazards = "Hazard sounds";
-    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, a buzz saw for the next spinning saw ahead that rises in pitch as a blade swings into your path and falls as it swings out (go just after it falls), and a violin tremolo for anything else moving or spinning at you. H says what the nearest is and where.";
+    public const string OptHazardsHelp = "Dangers, each from its direction and louder nearer: a laser hum on turrets that zaps when one fires, rushing wind for a bolt flying at you, a time bomb beeping on A for explosives, a buzz saw for the next spinning saw ahead that rises in pitch as a blade swings into your path and falls as it swings out (go just after it falls), and a violin tremolo for anything else moving or spinning at you. G says what the nearest is and where.";
     public const string OptHealth = "Health notes";
     public const string OptHealthHelp = "A note each time the rider is hit, its pitch the health left: C5 at full health, falling to C4 near none. H says your health.";
+    public const string OptRoads = "Follow roads";
+    public const string OptRoadsHelp = "On tracks along roads, the marimba follows the road to the next checkpoint instead of pointing straight at it through houses, and Home also says how far it is by road. It changes to leading you straight in when the checkpoint is close.";
+    public const string OptCorners = "Corner calls";
+    public const string OptCornersHelp = "On tracks along roads, call each bend before you reach it, the way a rally co-driver does: easy, plain, sharp or hairpin, left or right, and how far. Called earlier the faster you go. Also says off road when you leave the road and on road when you are back.";
     public const string OptBoltDamage = "Bolt damage";
     public const string OptBoltDamageHelp = "How much of a crossbow bolt's damage the rider takes, 0 to 100 percent in quarters. The game's own is 100: up to 20 a hit, and a head shot kills. Left and Right change it.";
     public const string PercentFormat = "{0} percent";

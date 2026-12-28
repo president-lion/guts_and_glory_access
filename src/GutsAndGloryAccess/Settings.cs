@@ -26,7 +26,7 @@ internal static class Settings
 
     private static readonly List<Option> _options = new List<Option>();
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _healthNotes, _rescue, _debug;
+    private static MelonPreferences_Entry<bool> _descriptions, _positions, _race, _checkpoints, _stunts, _signs, _beacon, _cpSounds, _edges, _drops, _obstacles, _airTone, _hazards, _healthNotes, _roads, _corners, _rescue, _debug;
     private static MelonPreferences_Entry<int> _cueVolume, _boltDamage;
     private static MelonPreferences_Entry<string> _backend;
 
@@ -58,9 +58,13 @@ internal static class Settings
     public static bool Hazards { get { return Get(_hazards); } }
     /// <summary>A note per hit, its pitch the health left.</summary>
     public static bool HealthNotes { get { return Get(_healthNotes); } }
-    /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
+    /// <summary>The beacon follows roads on road tracks.</summary>
+    public static bool Roads { get { return Get(_roads); } }
+    /// <summary>Bends called ahead on road tracks, and off road / on road.</summary>
+    public static bool Corners { get { return Get(_corners); } }
     /// <summary>The share of crossbow bolt damage the rider takes, 0 to 1 (setting 0..4 in quarters).</summary>
     public static float BoltDamage { get { return _boltDamage != null ? Mathf.Clamp(_boltDamage.Value, 0, 4) / 4f : 1f; } }
+    /// <summary>Loudness of the mod's sounds, 0 (off) to 4.</summary>
     public static int CueVolume { get { return _cueVolume != null ? Mathf.Clamp(_cueVolume.Value, 0, 4) : 3; } }
     /// <summary>Select something when a screen opens with nothing selected.</summary>
     public static bool FocusRescue { get { return Get(_rescue); } }
@@ -85,6 +89,8 @@ internal static class Settings
         _airTone = Add("AirTone", true, Strings.OptAir, Strings.OptAirHelp);
         _hazards = Add("Hazards", true, Strings.OptHazards, Strings.OptHazardsHelp);
         _healthNotes = Add("HealthNotes", true, Strings.OptHealth, Strings.OptHealthHelp);
+        _roads = Add("Roads", true, Strings.OptRoads, Strings.OptRoadsHelp);
+        _corners = Add("Corners", true, Strings.OptCorners, Strings.OptCornersHelp);
         _cueVolume = _cat.CreateEntry("CueVolume", 3, Strings.OptCueVolume);
         _options.Add(new Option { Label = Strings.OptCueVolume, Help = Strings.OptCueVolumeHelp, Number = _cueVolume, Max = 4 });
         _boltDamage = _cat.CreateEntry("BoltDamage", 4, Strings.OptBoltDamage);

@@ -108,4 +108,15 @@ internal static class RaceFormat
             parts.Add(string.Format(r > 0 ? Strings.RolledRight : Strings.RolledLeft, string.Format(Strings.Degrees, Math.Abs(r))));
         return string.Join(", ", parts.ToArray());
     }
+
+    /// <summary>"sharp left, 40 metres": angle in degrees, positive right; under 55 easy, under 95 plain, under 140 sharp, else hairpin.</summary>
+    public static string Corner(double angle, double metres)
+    {
+        var a = Math.Abs(angle);
+        var side = angle > 0 ? Strings.Right : Strings.Left;
+        var kind = a < 55 ? Strings.CornerEasy : a < 95 ? Strings.CornerPlain : a < 140 ? Strings.CornerSharp : Strings.CornerHairpin;
+        var m = metres < 10 ? (int)(Math.Round(metres / 5.0) * 5) : (int)(Math.Round(metres / 10.0) * 10);
+        if (m < 5) m = 5;
+        return string.Format(Strings.CornerCall, string.Format(kind, side), m);
+    }
 }

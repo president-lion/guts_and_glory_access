@@ -14,6 +14,7 @@
     <Compile Include="..\..\src\GutsAndGloryAccess\Strings.cs" Link="Linked\Strings.cs" />
     <Compile Include="..\..\src\GutsAndGloryAccess\MenuFormat.cs" Link="Linked\MenuFormat.cs" />
     <Compile Include="..\..\src\GutsAndGloryAccess\RaceFormat.cs" Link="Linked\RaceFormat.cs" />
+    <Compile Include="..\..\src\GutsAndGloryAccess\Route.cs" Link="Linked\Route.cs" />
   </ItemGroup>
 
   <ItemGroup>

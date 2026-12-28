@@ -124,6 +124,7 @@ internal static class RaceWatch
             _nextNumber = Next() != null ? Next().Number : 0;
             _exitOn = false;
             _narrowId = 0;
+            RoadsStart();
             var from = _cps.Find(c => !c.Finish && c.Number == VehicleMenu.lastCheckpointNumber);
             if (VehicleMenu.lastCheckpointNumber > 0 && from != null && from.C != null) StartExit(from);
             Intro();
@@ -266,8 +267,10 @@ internal static class RaceWatch
         var active = Hotkeys.InRace() && !RiderDismount.riderIsDismounted && !Checkpoint.finishLineReached;
         var vp = _vm.newVehicle.GetComponent<VehicleParent>();
         var grounded = vp == null || vp.groundedWheels > 0;
-        RaceCues.Tick(active, car, grounded, next != null ? PositionOf(next) : (Vector3?)null,
-            next != null ? AimFor(next, car.position) : (Vector3?)null,
+        RoadTick(car.position, next, active);
+        Vector3? aim = null;
+        if (next != null) aim = (_exitOn ? null : RoadAim(car.position)) ?? AimFor(next, car.position);
+        RaceCues.Tick(active, car, grounded, next != null ? PositionOf(next) : (Vector3?)null, aim,
             next != null && next.Save, next != null && next.Finish);
     }
 
@@ -323,6 +326,110 @@ internal static class RaceWatch
         if (a < 3f || lateral > a * 2f + 10f) return target;
         var look = Mathf.Clamp(a * 0.4f, 6f, 20f);
         return target - through * Mathf.Max(a - look, 0f);
+    }
+
+    // ---- roads ---------------------------------------------------------------------------
+    // On Road Trip (user log 23:06) the beacon pointed straight at checkpoint 1, 865 m away through a
+    // town; two minutes of driving into houses and garages got the car 1 m closer. The road there
+    // is 954 m long and reaches every checkpoint. RoadMap finds the roads; the beacon follows the
+    // route along them and bends are called ahead, as a sighted driver reads them off the screen.
+
+    private static Route _route;
+    private static int _routeCp = -1, _routePending, _routeIdx = -1;
+    private static float _routeNextAsk, _offSince = -1f;
+    private static bool _offRoad;
+    private static readonly List<P2> _called = new List<P2>();
+
+    private static void RoadsStart()
+    {
+        _route = null; _routeCp = -1; _routePending = 0; _routeIdx = -1; _routeNextAsk = 0f;
+        _offSince = -1f; _offRoad = false;
+        _called.Clear();
+        var course = new List<Vector3> { _vm.newVehicle.transform.position };
+        foreach (var cp in _cps) if (cp.C != null) course.Add(PositionOf(cp));
+        RoadMap.Prepare(_vm.gameObject.scene.name, course);
+    }
+
+    private static void RoadTick(Vector3 car, Cp next, bool active)
+    {
+        if (RoadMap.Grid == null || next == null || !(Settings.Roads || Settings.Corners)) { _route = null; return; }
+        var now = Time.unscaledTime;
+        if (_routePending != 0 && RoadMap.TakeResult(_routePending, out var r))
+        {
+            _routePending = 0;
+            var straight = Flat(PositionOf(next) - car).magnitude;
+            if (r != null && _routeCp == next.Number && r.OnRoad >= 0.6f && r.Length <= straight * 2f + 150f)
+            {
+                _route = r; _routeIdx = -1;
+                Log.Append("cues.log", "route to " + next.Number + ": " + Mathf.RoundToInt(r.Length) + " m, straight " + Mathf.RoundToInt(straight) +
+                    " m, on road " + Mathf.RoundToInt(r.OnRoad * 100f) + "%, " + r.Corners.Count + " bends");
+            }
+            else
+            {
+                _route = null;
+                _routeNextAsk = now + 6f;
+                Log.Append("cues.log", "route to " + next.Number + " not used" + (r == null ? ", none found" :
+                    ": " + Mathf.RoundToInt(r.Length) + " m, straight " + Mathf.RoundToInt(straight) + " m, on road " + Mathf.RoundToInt(r.OnRoad * 100f) + "%"));
+            }
+        }
+        var p = new P2(car.x, car.z);
+        var off = 0f;
+        if (_route != null)
+        {
+            _routeIdx = _route.Nearest(p, _routeIdx, out off);
+            if (off > 20f) _routeIdx = _route.Nearest(p, -1, out off);
+        }
+        var changed = _routeCp != next.Number;
+        if (changed) { _route = null; _routeNextAsk = 0f; }
+        var need = changed || _route == null || off > 15f;
+        if (need && _routePending == 0 && now >= _routeNextAsk && RoadMap.Request(car, PositionOf(next), out var id))
+        {
+            _routePending = id;
+            _routeCp = next.Number;
+            _routeNextAsk = now + 1.5f;
+        }
+        if (_route == null || !active || !Settings.Corners) { _offSince = -1f; return; }
+
+        var sNear = _route.S[_routeIdx];
+        var reach = Mathf.Max(40f, Terrain.Speed * 3.5f);
+        foreach (var c in _route.Corners)
+        {
+            var ahead = c.S - sNear;
+            if (ahead < 8f || ahead > reach || Called(c.Where)) continue;
+            _called.Add(c.Where);
+            var text = RaceFormat.Corner(c.Angle, ahead);
+            Log.Append("cues.log", "bend: " + text + " (" + Mathf.RoundToInt(c.Angle) + " degrees)");
+            Speech.Say(text, false);
+            break;
+        }
+
+        if (!RoadMap.Grid.Near(car.x, car.z))
+        {
+            if (_offSince < 0f) _offSince = now;
+            if (!_offRoad && now - _offSince > 1.5f) { _offRoad = true; Speech.Say(Strings.OffRoad, false); Log.Append("cues.log", "off road"); }
+        }
+        else
+        {
+            _offSince = -1f;
+            if (_offRoad) { _offRoad = false; Speech.Say(Strings.OnRoad, false); Log.Append("cues.log", "on road"); }
+        }
+    }
+
+    private static bool Called(P2 where)
+    {
+        foreach (var c in _called) if ((c - where).Length < 20f) return true;
+        return false;
+    }
+
+    /// <summary>A point ahead on the road route, or null near its end (the gate guidance takes over).</summary>
+    private static Vector3? RoadAim(Vector3 car)
+    {
+        if (!Settings.Roads || _route == null || _routeIdx < 0) return null;
+        var sNear = _route.S[_routeIdx];
+        if (_route.Length - sNear < 30f) return null;
+        var look = Mathf.Clamp(Terrain.Speed, 8f, 25f);
+        var a = _route.At(sNear + look);
+        return new Vector3(a.X, car.y, a.Z);
     }
 
     /// <summary>
@@ -434,6 +541,11 @@ internal static class RaceWatch
         var parts = new List<string> { Name(next) };
         if (next.Save) parts.Add(Strings.SavePoint);
         parts.Add(WhereIs(next));
+        if (_route != null && _routeIdx >= 0 && _routeCp == next.Number)
+        {
+            _route.Nearest(new P2(_vm.newVehicle.transform.position.x, _vm.newVehicle.transform.position.z), _routeIdx, out var off);
+            parts.Add(string.Format(Strings.ByRoad, Mathf.RoundToInt(_route.Length - _route.S[_routeIdx] + off)));
+        }
         Speech.Say(TextClean.Join(parts));
     }
 
